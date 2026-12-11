@@ -1,0 +1,8 @@
+.md-typeset blockquote {
+  border-inline-start-color: var(--md-accent-fg-color);
+  padding-inline-start: 1rem;
+}
+
+.md-typeset img {
+  border-radius: .2rem;
+}
