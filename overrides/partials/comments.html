@@ -1,0 +1,24 @@
+{% if page and not page.is_index and page.meta.get("comments", true) %}
+  <section aria-labelledby="comments">
+    <hr>
+    <h2 id="comments">评论区</h2>
+    <p><small>评论对所有人公开，登录 GitHub 后即可留言。
+      <a href="{{ config.repo_url }}/discussions/categories/announcements">查看全部讨论</a>
+    </small></p>
+    {# 移动或重命名文章时，可用 comment_id 保留原来的相对文件路径。 #}
+    <giscus-widget
+      id="giscus"
+      repo="{{ config.repo_name }}"
+      repoid="R_kgDOWPqJAg"
+      category="Announcements"
+      categoryid="DIC_kwDOWPqJAs4DNS0c"
+      mapping="specific"
+      term="{{ page.meta.get('comment_id', page.file.src_uri) | e }}"
+      strict="1"
+      reactionsenabled="0"
+      inputposition="top"
+      lang="zh-CN"
+      loading="lazy"
+    ></giscus-widget>
+  </section>
+{% endif %}
