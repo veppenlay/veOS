@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同一组梯度，走多远合适？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#232943}
+main{background:#f7f9ff;border:1px solid #cfd8ed;border-radius:10px;padding:16px 20px;max-width:760px;margin:auto}
+header,.control,section,footer{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+h1{font-size:17px;margin:0}p{margin:6px 0 10px;color:#53607a}
+button{background:#fff;border:1px solid #b3bedc;color:#344595;border-radius:6px;font:inherit;cursor:pointer;padding:4px 10px}
+button:hover{background:#e9edff}
+button:focus-visible,input:focus-visible{outline:3px solid #4771bc;outline-offset:2px}
+.control{font-weight:600;color:#344595}
+input{flex:1;min-width:40px;accent-color:#4051b5;cursor:pointer;height:26px}
+output,b,td{font-variant-numeric:tabular-nums}
+output{font-size:17px;min-width:3em;text-align:right}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px;background:white}
+th,td{font-weight:400;text-align:right;padding:6px 9px;border-bottom:1px solid #dce2f0}
+th:first-child{text-align:left}thead th{color:#586580}td:last-child{font-weight:600;color:#344595}
+section{margin:30px 0 15px;gap:9px}
+small{white-space:nowrap;font-size:13px}
+.track{position:relative;flex:1;height:11px;background:#dde4f3;border-radius:3px}
+#bar{display:block;height:100%;border-radius:3px;background:#4051b5}
+.mark{position:absolute;left:31.25%;top:-7px;bottom:-7px;border-left:2px solid #147352}
+.mark span{position:absolute;top:-18px;left:-20px;white-space:nowrap;color:#126646;font-size:12px}
+footer{background:#e8eeff;border-radius:6px;padding:8px 10px;flex-wrap:wrap;gap:2px 12px}
+#result{margin:9px 0 0;color:#263453}
+@media(max-width:470px){main{padding:12px}th,td{padding:5px 4px;font-size:13px}h1{font-size:15px}p{font-size:13px}header{gap:4px}button{padding:4px 6px;font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>同一组梯度，走多远合适？</h1><button type="button" id="reset">复原</button></header>
+<p>每次都从原权重出发，只更新一次。输入为 2，目标分数为 1。</p>
+<div class="control"><label for="rate">学习率</label><input type="range" id="rate" min="0" max="0.5" value="0.1" step="0.01"><output for="rate" id="eta">0.10</output></div>
+<table>
+<thead><tr><th>权重</th><th>原值</th><th>梯度</th><th>更新后</th></tr></thead>
+<tbody>
+<tr><th scope="row">第一层 w</th><td>0.25</td><td>−2</td><td id="w"></td></tr>
+<tr><th scope="row">第二层 v</th><td>1</td><td>−0.5</td><td id="v"></td></tr>
+</tbody>
+</table>
+<section aria-hidden="true"><small>0</small><div class="track"><i id="bar"></i><div class="mark"><span>目标 1</span></div></div><small>3.2</small></section>
+<div aria-live="polite">
+<footer><span>新分数 <b id="score"></b></span><span>新损失 <b id="loss"></b></span></footer>
+<p id="result"></p>
+</div>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const pretty = n => String(Number(n.toFixed(8)));
+function update() {
+  const eta = Number(el('rate').value);
+  const w = 0.25 + 2 * eta, v = 1 + 0.5 * eta;
+  const score = v * Math.max(0, w * 2);
+  const loss = (score - 1) ** 2;
+  el('eta').value = eta.toFixed(2);
+  for (const [id,value] of Object.entries({w,v,score,loss})) el(id).textContent = pretty(value);
+  el('bar').style.width = (score / 3.2 * 100) + '%';
+  el('bar').style.background = loss > 0.25 ? '#b94822' : '#4051b5';
+  el('result').textContent = eta === 0 ? '梯度已经算出，但步长为零。分数仍为 0.5，损失仍为 0.25。' :
+    (score < 1 ? '分数仍低于目标。' : '分数越过了目标。') +
+    (loss > 0.25 ? '这一步走得太远，损失比原来的 0.25 更大。' : '与原来的 0.5 相比，分数更接近 1，损失减小。');
+}
+el('rate').addEventListener('input', update);
+el('reset').addEventListener('click', () => {el('rate').value = '0.1';update()});
+update();
+</script>
+</body>
+</html>
