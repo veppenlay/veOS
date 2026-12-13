@@ -57,6 +57,9 @@ theme:
     - content.action.view
     - toc.follow
 
+hooks:
+  - hooks/lesson_redirects.py
+
 plugins:
   - search
   - awesome-pages:

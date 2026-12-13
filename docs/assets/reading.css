@@ -63,6 +63,20 @@
   margin: 0;
 }
 
+.md-typeset .lesson-grid .md-typeset__table {
+  display: block;
+}
+
+.md-typeset .lesson-grid table:not([class]) {
+  display: table;
+  width: 100%;
+}
+
+.md-typeset .lesson-grid table:not([class]) :is(th, td) {
+  min-width: 0;
+  padding: .75em clamp(.42em, 1.4vw, 1em);
+}
+
 @media (max-width: 35em) {
   .md-typeset .lesson-pair {
     grid-template-columns: minmax(0, 1fr);

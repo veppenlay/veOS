@@ -1,10 +1,15 @@
-# 04 · CHAL 论文精读与前置知识自学讲义
+---
+comment_id: 目标识别/04_CHAL论文精读与前置知识自学讲义.md
+---
+
+# 12 · CHAL 论文精读与前置知识自学讲义
+
+!!! abstract "本课目标"
+    能沿 CHAL 架构图追踪多帧输入、背景估计和检测输出，再用训练信号与消融结果判断论文的结论能支持到哪一步。
 
 假设一篇论文把中间特征命名为“正常背景”，换掉一个模块后指标下降。你可以据此断言，模型已经学会了真实的背景，甚至识别出了异常发生的原因吗？
 
-用 [Duan 等人的 CHAL 原文，CVPR 2026，21357–21366 页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf) 练习判断这件事。你可以先读 [特征门控与注意力](06_特征增强与注意力机制进阶.md) 和 [视频的时间轴](10_视频理解与时空特征建模.md)。概率与因果推断的基础在用到时展开。
-
-**首读只追一条线。** 从第 1、3 章弄清输入和标签，到第 7.5 节追踪训练信号，再去第 9.5 节复算表格。第二遍沿第 4–6 章追踪中间表示。读到不熟悉的张量运算或余弦相似度时再查第 2 章。这样即使暂时跳过神经场的数学细节，也能先判断一条实验结论是否成立。
+用 [Duan 等人的 CHAL 原文，CVPR 2026，21357–21366 页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf) 练习判断这件事。你可以先读 [特征门控与注意力](10_特征增强与注意力机制进阶.md) 和 [视频的时间轴](11_视频理解与时空特征建模.md)。概率与因果推断的基础在用到时展开。
 
 !!! note "本讲的证据范围"
     公式编号、图表与页码对应 CVF 公开的十页正文和参考文献。未编号推导和教学算例用于解释概念。下文没有对作者的代码、补充材料或实验结果做复现验证。
@@ -24,7 +29,7 @@
 | 07 | 检测头、Focal Loss、NWD 与训练机制 | Section 3.4、式 (12) |
 | 08 | 实验结果与评价指标 | Section 4.1–4.2、Table 1 |
 | 09 | 消融实验与可视化证据 | Section 4.3、Table 2–4、Figure 6–9 |
-| 10 | CHAL 与 YOLO11、DETR 的关系 | 教学对比 |
+| 10 | 从 YOLO11 理解 CHAL 的输入与输出 | 教学对比 |
 | 11 | 论文局限、阅读地图与自测 | Section 5、教学补充 |
 | 附录 | 符号表、术语表、参考阅读顺序 | 全文 |
 
@@ -355,20 +360,20 @@ $$
 
 当 $u=0.25$ 时，对应向量为 $[1,0,0,-1]$（忽略浮点数舍入）。原本一个标量坐标，现在成为四维特征向量。
 
-<figure id="pic-04-1" class="lesson-figure" markdown="1">
+<figure id="pic-12-1" class="lesson-figure" markdown="1">
 
 [![位置编码第 6 到 9 维随位置变化的四条正弦及余弦曲线](images/04-wave.svg)](images/04-wave.svg)
 
-<figcaption markdown="1">[图 04-1](#figures) · 固定编码维度，横向读取一个分量怎样随位置变化。</figcaption>
+<figcaption markdown="1">[图 12-1](#figures) · 固定编码维度，横向读取一个分量怎样随位置变化。</figcaption>
 </figure>
 
 看横轴的 0 和 20 附近。蓝线和紫线是一对，它们变化得比绿线和红线更快。在某个位置画一条竖线，与四条曲线的交点就给出了这个位置的四个分量。这里借用一维位置编码说明读法，CHAL 的查询还涉及空间和时间。
 
-<figure id="pic-04-2" class="lesson-figure compact" markdown="1">
+<figure id="pic-12-2" class="lesson-figure compact" markdown="1">
 
 [![位置编码矩阵，纵轴为位置，横轴为编码维度，颜色对应分量数值](images/04-code.svg)](images/04-code.svg)
 
-<figcaption markdown="1">[图 04-2](#figures) · 把上面的曲线按列放回矩阵，一个位置对应一整行。</figcaption>
+<figcaption markdown="1">[图 12-2](#figures) · 把上面的曲线按列放回矩阵，一个位置对应一整行。</figcaption>
 </figure>
 
 从矩阵左边选一列向下读，颜色交替明显。换到右边，颜色在这段位置范围内变化很慢。两张图的横轴含义已经交换。这里的色深记录编码分量，不能按注意力大小来读。
@@ -965,11 +970,11 @@ Figure 7 展示外观异常、时序处理后表示以及最终异常表征的�
 
 这属于表征可视化证据。低维投影中的分离程度可能受降维方式、采样和展示方式影响，不能直接替代分类性能、置信度校准或因果识别分析。
 
-<figure id="pic-04-3" class="lesson-figure" markdown="1">
+<figure id="pic-12-3" class="lesson-figure" markdown="1">
 
 [![同心圆、S 形曲面和方格经过四种不同困惑度的 t-SNE 降维结果](images/04-tsne.png)](images/04-tsne.png)
 
-<figcaption markdown="1">[图 04-3](#figures) · 固定输入，只改变可视化参数，点云的形状也会改变。</figcaption>
+<figcaption markdown="1">[图 12-3](#figures) · 固定输入，只改变可视化参数，点云的形状也会改变。</figcaption>
 </figure>
 
 只看第一行。最左边是同心圆，后四幅是同一组点在不同困惑度下的投影。某一列里红点断成几段，不等于数据突然增加了几个类别。回看论文的表征图，先问各组有没有用相同样本、相同的降维与展示条件，再把观察与消融表相互核对。这组对照来自独立教学实验，不代表 CHAL 使用了相同的降维配置。
@@ -1011,23 +1016,21 @@ CBAM 的全称是 Convolutional Block Attention Module，是一种组合通道�
 
 ---
 
-## 十、与已经学习的 YOLO11、DETR 建立联系
+## 十、从 YOLO11 理解 CHAL 的输入与输出
 
-### 10.1 架构层面的比较
+### 10.1 一张图能告诉我们什么？
 
-以下对比针对标准 YOLO11、原始 DETR 和论文所述 CHAL，并不涵盖各架构的所有后续变体。
+设两段红外视频的最后一帧完全相同，左上角都有一个亮点。第一段里，亮点连续几帧都固定在同一处。第二段里，它从旁边逐渐移动到这里。只把最后一帧交给同一个单帧检测器，在确定性推理下，两次输入完全相同，它就无从利用这段运动差异。
 
-| 维度 | YOLO11 | 原始 DETR | CHAL |
-|---|---|---|---|
-| 学习范式 | 密集目标预测 | 集合预测 | 背景中心的异常感知框架 |
-| 标准输入 | 单帧图像 | 单帧图像 | 多帧序列 |
-| 主要特征提取 | CNN 与 C2PSA | CNN 与 Transformer | 共享 CSPDarknet 和 FPN |
-| 注意力的角色 | 深层特征增强 | 特征编码与 Query 交互 | 异常表示的时空建模等 |
-| 特有核心概念 | C3k2、C2PSA 等 | Object Query、匈牙利匹配 | SNF、HAL、CRG |
-| 预测头 | 标准 YOLO11 Detect | Query 预测头 | 基于 YOLOX 的检测头 |
-| 主要训练损失 | BCE、CIoU、DFL | 分类损失、L1、GIoU | Focal Loss、NWD Loss 等 |
+CHAL 接收多帧，因而有机会利用这部分信息。回到论文图 3，先沿共享特征提取路径找出各帧在哪里进入网络，再找出估计背景和实际观测在哪里相遇。两者的差异提供了值得进一步检查的位置。相机移动、背景变化也可能造成差异，亮点是否属于目标仍需要检测头判断。
 
-最重要的区别是三者关注的研究问题并不完全相同。YOLO11 与 DETR 可以作为通用检测架构来学习，而 CHAL 的主要贡献是对一类特殊视觉问题提出背景建模和异常感知的研究范式。
+| 沿图追踪的问题 | 标准 YOLO11 单帧检测 | CHAL |
+|---|---|---|
+| 输入中能看到什么 | 当前图像 | 多帧序列 |
+| 如何组织特征 | 卷积主干、C2PSA 与多尺度融合 | 共享 CSPDarknet 和 FPN，再进行背景与异常建模 |
+| 怎样给出结果 | YOLO11 Detect 预测类别和框 | 基于 YOLOX 的检测头给出目标预测 |
+
+多帧输入说明网络能接触到什么信息。要验证网络是否真的利用了帧间顺序，可以在保持末帧不变时打乱历史帧，再比较输出。这是可以追加的实验，不能把设想当成论文已经报告的结果。
 
 ### 10.2 可以复用的基础知识
 
@@ -1236,9 +1239,9 @@ CHAL 的研究逻辑是从背景正常性出发，将研究问题表述为异常
 
 ## 插图来源与许可 { #figures }
 
-- [图 04-1](#pic-04-1)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，正弦编码曲线](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 04-2](#pic-04-2)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，位置编码矩阵](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 04-3](#pic-04-3)　The scikit-learn developers，[t-SNE 与困惑度的对照实验](https://scikit-learn.org/stable/auto_examples/manifold/plot_t_sne_perplexity.html) · [BSD 3-Clause](images/scikit-learn-BSD-3-Clause.txt)
+- [图 12-1](#pic-12-1)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，正弦编码曲线](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 12-2](#pic-12-2)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，位置编码矩阵](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 12-3](#pic-12-3)　The scikit-learn developers，[t-SNE 与困惑度的对照实验](https://scikit-learn.org/stable/auto_examples/manifold/plot_t_sne_perplexity.html) · [BSD 3-Clause](images/scikit-learn-BSD-3-Clause.txt)
 - CHAL 架构图　Duan 等，[作者仓库图示](https://github.com/UESTC-nnLab/CHAL/blob/main/readme/CHAL.png) · [CVF 论文页](https://openaccess.thecvf.com/content/CVPR2026/html/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.html)。文中直接链接原作。
 
 《动手学深度学习》的插图沿用教材原图。[中文版第二版许可](https://github.com/smolix/d2l-neu/blob/main/LICENSE)。

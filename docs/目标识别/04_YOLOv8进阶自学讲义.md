@@ -1,27 +1,15 @@
-# 02 · YOLOv8 进阶自学讲义：从 CNN 到独立修改网络
+---
+comment_id: 目标识别/02_YOLOv8进阶自学讲义.md
+---
 
-在[第一课的货架照片](01_YOLOv8学习笔记.md#boxes)里，纸盒 A 的四条边是 `(68, 140, 116, 172)`。现在面前只剩几组数组。怎样找到作出这次预测的那一列数字？如果软件算出来的框向右偏了几个像素，怎样判断该查模型、查解码，还是查图像变换？
+# 04 · YOLOv8 进阶自学讲义：从 CNN 到独立修改网络
 
-这篇沿用第一课的八个单元。**第一次读单元 01 到 05，追踪一个位置。** 先把一次局部乘加算对，再看特征图的轴、拼接和尺度，最后从分布恢复四条边。**第二次读单元 06 到 08，追踪一次错误。** 沿损失找到梯度，用验证数据判断改变有没有用，再去源码中找真正运行的层。每个单元末都有可展开的解答。
+!!! abstract "本课目标"
+    能沿 YOLOv8 的实际张量追踪一条预测，算出它的参考点与四条边，分清错误出在特征计算、解码还是坐标还原。
+
+[货架照片的预测框 A](03_图像预处理_坐标变换与软件接口.md#restore) 在输入画布上的坐标是 `(68,140,116,172)`。现在只给你检测头输出的一组数组。怎样从中取出一个位置，把它解码成这个框？仅靠四条边无法反推出唯一的位置，下面特意选定一个位置，沿着计算过程验证它。
 
 读图约定为 PyTorch 的 `[B,C,H,W]`，依次表示批次、通道、行数和列数。一张彩色照片也保留最前面的 1。`x[0, 2, 20, 10]` 取第一张图、第三个通道、第 20 行第 10 列，索引都从零开始。写几何坐标时顺序变为先列 $x$、后行 $y$。这次换序值得在纸上标出来。
-
-## 学习地图
-
-| 单元 | 内容 | 建议学习时间 |
-|---|---|---|
-| 01 | CNN、卷积、Padding、Stride、感受野 | 3–4 小时 |
-| 02 | BN、SiLU、残差、Bottleneck | 2–3 小时 |
-| 03 | CSPNet、C2f、SPPF | 3–4 小时 |
-| 04 | Upsample、Concat、FPN、PAN | 2–3 小时 |
-| 05 | 解耦头、Anchor-Free、解码 | 3–4 小时 |
-| 06 | BCE、CIoU、DFL、标签分配 | 4–5 小时 |
-| 07 | Precision、Recall、AP、mAP | 2–3 小时 |
-| 08 | PyTorch、YAML、源码、消融实验 | 4–6 小时 |
-
-时间是建议，不是必须完成的定额。每个单元先理解动机，再手算形状，最后运行代码并尝试回答练习。示例使用普通图像目标检测与一般时序数据帮助理解。
-
----
 
 ## 单元 01 · CNN 与卷积特征图
 
@@ -35,11 +23,11 @@
 
 先把下图最右边的输出挡住。左边蓝色窗口内有四个数，按行读为 $0,1,3,4$。中间的核给这四个位置分别分配了 $0,1,2,3$ 的权重。对应相乘再相加，得到 $0+1+6+12=19$。现在只把窗口向右移动一列，权重留在原来的相对位置上。你能先于图中的答案算出第二个数吗？
 
-<figure id="pic-02-1" class="lesson-figure" markdown="1">
+<figure id="pic-04-1" class="lesson-figure" markdown="1">
 
 [![左上方的四个输入与核的四个权重一一对应，生成输出的左上角 19](images/02-correlation.svg)](images/02-correlation.svg)
 
-<figcaption markdown="1">[图 02-1](#figures) · 一个窗口只产生一个输出值。</figcaption>
+<figcaption markdown="1">[图 04-1](#figures) · 一个窗口只产生一个输出值。</figcaption>
 </figure>
 
 右移一次，每个输入都比刚才大 1，因此输出增加了四个权重之和 $0+1+2+3=6$，即 $19+6=25$。若改用总和为零的核，结果还会跟着增加吗？换一组输入与卷积核试试。
@@ -71,11 +59,11 @@ $$
 
 单个输出通道并非只看一个输入通道。普通卷积的每个输出核都跨越全部输入通道。
 
-<figure id="pic-02-2" class="lesson-figure" markdown="1">
+<figure id="pic-04-2" class="lesson-figure" markdown="1">
 
 [![两层输入各自与对应的二维核互相关，两个结果逐位置相加，得到左上角为 56 的单张输出图](images/02-channels.svg)](images/02-channels.svg)
 
-<figcaption markdown="1">[图 02-2](#figures) · 两个输入通道怎样合成一个输出通道。</figcaption>
+<figcaption markdown="1">[图 04-2](#figures) · 两个输入通道怎样合成一个输出通道。</figcaption>
 </figure>
 
 看等号右边下方那条支路，刚才算过的 19 在这里又出现了。上方支路同一位置算出 $1\times1+2\times2+4\times3+5\times4=37$。两项加起来正好是右侧蓝格里的 56。要再产生一个输出通道，就需要再准备一整组覆盖两个输入通道的权重。下面公式中，$c$ 遍历参与求和的输入通道，$o$ 选择使用哪一组权重。
@@ -108,11 +96,11 @@ $$
 
 可以从“最后一个窗口能从哪里出发”推回公式。核的 $k$ 个采样点之间有 $k-1$ 段间隔，每段长 $d$，因此窗口占据 $d(k-1)+1$ 个像素。填充后总高 $H_{in}+2p$，减去窗口高度，就是起点能走的最远距离。除以步长后向下取整得到完整移动次数。起点为零时已经算了一次，最后还要加一。
 
-<figure id="pic-02-3" class="lesson-figure" markdown="1">
+<figure id="pic-04-3" class="lesson-figure" markdown="1">
 
 [![在补零后的五行五列上，蓝色窗口从第 0 行第 2 列开始，橙色窗口从第 3 行第 0 列开始](images/02-stride.svg)](images/02-stride.svg)
 
-<figcaption markdown="1">[图 02-3](#figures) · 行步长为 3、列步长为 2 时的取窗位置。</figcaption>
+<figcaption markdown="1">[图 04-3](#figures) · 行步长为 3、列步长为 2 时的取窗位置。</figcaption>
 </figure>
 
 把虚线补边也计入网格，从第 0 行开始数。列起点只能取 0、2，行起点只能取 0、3。蓝窗对着输出右上角，算得 $1\times2+2\times3=8$。橙窗对着左下角，只有 $6\times1$ 留下。再看输入中间的 $3,4,5$ 那一行，它没有落入任何窗口。一个特征若只出现在这一行，这个算子就看不到它。
@@ -240,11 +228,11 @@ $$
 
 恒等路径为梯度提供直接通路，但并不保证所有深层网络都不会梯度消失。
 
-<figure id="pic-02-4" class="lesson-figure" markdown="1">
+<figure id="pic-04-4" class="lesson-figure" markdown="1">
 
 [![两种 ResNet 残差块并排，左侧捷径原样传递输入，右侧捷径包含一次一乘一卷积和批量规范化](images/02-residual.svg)](images/02-residual.svg)
 
-<figcaption markdown="1">[图 02-4](#figures) · 恒等捷径与投影捷径。</figcaption>
+<figcaption markdown="1">[图 04-4](#figures) · 恒等捷径与投影捷径。</figcaption>
 </figure>
 
 这张图要**从下往上**读。先沿两侧绕行的箭头走到圆圈加号。左图把输入直接送到加号，右图先用 $1\times1$ 卷积调整通道数，必要时还可以改变步幅。右图若把投影记作 $P$，加法节点输出为 $P(x)+F(x)$。上面的梯度公式对应左图的加法节点，若再经过图顶的 ReLU，反传还要乘上该激活的导数。下一节会看到 YOLO 的简化示例怎样决定是否保留捷径。
@@ -492,7 +480,7 @@ Detect(T3,N4,N5)
 
 取融合后的 T3，把每个通道的 $80\times80$ 平面按行铺开。第一行占位置 0 到 79，第二行从 80 开始。因此第 20 行第 10 列的**零基索引**为 $20\times80+10=1610$。将 T3、N4、N5 按此顺序拼接后，三个尺度分别从 0、6400、8000 开始。
 
-同样是第 20 行第 10 列，在 N4 中的全局索引为 $6400+20\times40+10=7210$。N4 的步长是 16，映射到照片上的参考点变成 $(168,328)$，和 T3 的 $(84,164)$ 相差一倍。尺度决定一格有多大，拼接顺序决定去哪里找那一格。下个单元专看索引 1610。
+同样是第 20 行第 10 列，在 N4 中的全局索引为 $6400+20\times40+10=7210$。N4 的步长是 16，映射到照片上的参考点变成 $(168,328)$，和 T3 的 $(84,164)$ 相差一倍。尺度决定一格有多大，拼接顺序决定去哪里找那一格。把索引 1610 除以 80，商为 20，余数为 10。这个逆运算给出行号和列号。先加半格取中心，再乘步长 8，横坐标是 84，纵坐标是 164。
 
 细节丰富的高分辨率层通常更适合小目标，低分辨率层通常更适合大目标，但这不是硬编码的目标尺寸规则，训练分配与感受野也会影响实际预测。
 
@@ -533,7 +521,7 @@ $$
 
 乘以 stride 后得到输入图像坐标 (68,140,116,172)。中心为 (92,156)，宽高为 (48,32)。如果前处理使用 letterbox，最终还需去除 padding 并除以缩放比例，才能映射回原始图像。
 
-把这一步单独测试很划算。直接用已知距离喂给解码函数，连输入图坐标都错了，就先核对 $x,y$、步长和距离顺序。输入图坐标正确、画回原图却偏了，再检查[补边和缩放的逆变换](14_图像预处理_坐标变换与软件接口.md#restore)。模型权重在这两个测试中都可以保持不动。
+把这一步单独测试很划算。直接用已知距离喂给解码函数，连输入图坐标都错了，就先核对 $x,y$、步长和距离顺序。输入图坐标正确、画回原图却偏了，再检查[补边和缩放的逆变换](03_图像预处理_坐标变换与软件接口.md#restore)。模型权重在这两个测试中都可以保持不动。
 
 ### 5.3 DFL 解码的张量计算
 
@@ -545,7 +533,7 @@ $$
 
 这里 $z_k$ 是模型在第 $k$ 档输出的原始数值，取指数后全为正，再除以总和就得到总和为 1 的权重。举一个缩小的例子，三档取值为 0、1、2，原始数值分别为 $0,0,\ln 2$，指数就是 $1,1,2$。归一化后取期望，得到 $0/4+1/4+4/4=1.25$ 格。如果直接挑最大的一档，得到的是 2 格。在步长 8 的尺度上，同一条边会相差 6 个像素。
 
-下面用 Python 标准库把索引 1610 还原为 A。为单独验证最后一步，直接给出归一化后的教学分布，每条边在相邻两侧等距放置一半权重。真实网络使用 16 档 logits 和 Softmax，下一段 PyTorch 代码再演示批量计算。
+在索引 1610 处，参考点是 $(84,164)$。要得到开篇的 A，往左要走 $84-68=16$ 像素，往上走 $164-140=24$ 像素，往右走 32 像素，往下走 8 像素。除以步长 8，四个距离就应该是 2、3、4、1 格。下面用 Python 标准库验证这组距离能否还原 A。为单独验证最后一步，直接给出归一化后的教学分布，每条边在相邻两侧等距放置一半权重。真实网络使用 16 档 logits 和 Softmax，下一段 PyTorch 代码再演示批量计算。
 
 ```python
 index, stride = 1610, 8
@@ -1065,7 +1053,7 @@ print(metrics.box.map,metrics.box.map50)
 - [ ] 运行 Conv、Bottleneck、C2f、SPPF 教学代码并记录形状。
 - [ ] 不看答案解释 FPN 与 PAN 的区别。
 - [ ] 手算参考点边界框解码、BCE、DFL、CIoU 示例。
-- [ ] 解释 TAL 与 DETR 一对一匹配的区别。
+- [ ] 用同一只狗的两个预测框解释训练时怎样分配正样本，以及推理时为什么还要去重。
 - [ ] 用 TP/FP/FN 计算 P、R，理解 AP 的积分意义。
 - [ ] 使用 hook 对真实 YOLOv8n 逐层记录张量形状。
 - [ ] 阅读一次 YAML 与 Detect.forward，并记录安装版本。
@@ -1084,15 +1072,15 @@ print(metrics.box.map,metrics.box.map50)
 - [参考点与标签分配](https://github.com/ultralytics/ultralytics/blob/v8.3.107/ultralytics/utils/tal.py)给出网格偏移和正样本选择逻辑。
 - [检测损失源码](https://github.com/ultralytics/ultralytics/blob/v8.3.107/ultralytics/utils/loss.py)连接分配结果、分类、框回归和 DFL。
 
-进一步可阅读的经典论文：ResNet（Deep Residual Learning for Image Recognition）、CSPNet（A New Backbone that can Enhance Learning Capability of CNN）、FPN（Feature Pyramid Networks for Object Detection）、PANet（Path Aggregation Network for Instance Segmentation）、Generalized Focal Loss（DFL）、TOOD（Task-aligned One-stage Object Detection）、DETR（End-to-End Object Detection with Transformers）。它们是扩展阅读，不要求先读完才开始实践。
+进一步可阅读的经典论文：ResNet（Deep Residual Learning for Image Recognition）、CSPNet（A New Backbone that can Enhance Learning Capability of CNN）、FPN（Feature Pyramid Networks for Object Detection）、PANet（Path Aggregation Network for Instance Segmentation）、Generalized Focal Loss（DFL）、TOOD（Task-aligned One-stage Object Detection）。它们是扩展阅读，不要求先读完才开始实践。
 
 本讲的简化模块按单元顺序运行，C2f 和 SPPF 沿用前面的 Conv 定义。用 Python 3.12、PyTorch 2.8.0 CPU、Ultralytics 8.3.107 运行 8.4 节的前向钩子，层 15、18、21 的通道数依次为 64、128、256，三层空间尺寸依次为 $80^2$、$40^2$、$20^2$。解码后的第一项张量形状为 `[1,84,8400]`。这项检查验证了张量路径。8.6 节的合成条纹训练也可单独运行。8.7 节需要真实数据和权重，本讲没有重训检测器。
 
 ## 插图来源与许可 { #figures }
 
-- [图 02-1](#pic-02-1)　Alexander J. Smola，[《动手学深度学习》图 6.2.1](https://zh.d2l.ai/chapter_convolutional-neural-networks/conv-layer.html#fig-correlation) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 02-2](#pic-02-2)　Alexander J. Smola，[《动手学深度学习》图 6.4.1](https://zh.d2l.ai/chapter_convolutional-neural-networks/channels.html#fig-conv-multi-in) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 02-3](#pic-02-3)　Alexander J. Smola，[《动手学深度学习》图 6.3.3](https://zh.d2l.ai/chapter_convolutional-neural-networks/padding-and-strides.html#fig-conv-stride) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 02-4](#pic-02-4)　Alexander J. Smola，[《动手学深度学习》图 7.4.3](https://zh.d2l.ai/chapter_convolutional-modern/resnet.html#fig-resnet-block) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-1](#pic-04-1)　Alexander J. Smola，[《动手学深度学习》图 6.2.1](https://zh.d2l.ai/chapter_convolutional-neural-networks/conv-layer.html#fig-correlation) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-2](#pic-04-2)　Alexander J. Smola，[《动手学深度学习》图 6.4.1](https://zh.d2l.ai/chapter_convolutional-neural-networks/channels.html#fig-conv-multi-in) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-3](#pic-04-3)　Alexander J. Smola，[《动手学深度学习》图 6.3.3](https://zh.d2l.ai/chapter_convolutional-neural-networks/padding-and-strides.html#fig-conv-stride) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-4](#pic-04-4)　Alexander J. Smola，[《动手学深度学习》图 7.4.3](https://zh.d2l.ai/chapter_convolutional-modern/resnet.html#fig-resnet-block) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 《动手学深度学习》的插图沿用教材原图。[中文版第二版许可](https://github.com/smolix/d2l-neu/blob/main/LICENSE)。
