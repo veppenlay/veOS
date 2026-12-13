@@ -1,12 +1,13 @@
 # 04 · CHAL 论文精读与前置知识自学讲义
 
-> **学习对象：** 已具备 YOLO、DETR 基本概念，正在补充深度学习、概率数学与信号处理基础的学习者。
->
-> **原论文：** Duan, W., Ji, L., Lei, S., Zhu, S., Huang, J., & Ye, M. *CHAL: Causal-guided Hierarchical Anomaly-aware Learning for Moving Infrared Small Target Detection*. CVPR 2026, pp. 21357–21366.
->
-> **阅读依据：** 用户提供的 10 页 CVPR Open Access 论文 PDF。本文按原论文 Section 1–5 组织，将必要的前置知识插入对应章节。公式编号指原论文编号；未编号公式或标注“教学示例”的内容为补充解释，不代表作者的具体实现。未检查官方仓库代码、附录或运行实验，因此不把未披露的实现细节当作事实。
->
-> **建议阅读方式：** 先学习第 1–3 章形成总体认识，再学习第 4–7 章；最后结合论文实验、批判性阅读与自测题巩固。Markdown 文件可离线阅读，公式采用 LaTeX，推荐启用数学渲染的 Obsidian、Typora 或 VS Code。
+假设一篇论文把中间特征命名为“正常背景”，换掉一个模块后指标下降。你可以据此断言，模型已经学会了真实的背景，甚至识别出了异常发生的原因吗？
+
+用 [Duan 等人的 CHAL 原文，CVPR 2026，21357–21366 页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf) 练习判断这件事。你可以先读 [特征门控与注意力](06_特征增强与注意力机制进阶.md) 和 [视频的时间轴](10_视频理解与时空特征建模.md)。概率与因果推断的基础在用到时展开。
+
+**首读只追一条线。** 从第 1、3 章弄清输入和标签，到第 7.5 节追踪训练信号，再去第 9.5 节复算表格。第二遍沿第 4–6 章追踪中间表示。读到不熟悉的张量运算或余弦相似度时再查第 2 章。这样即使暂时跳过神经场的数学细节，也能先判断一条实验结论是否成立。
+
+!!! note "本讲的证据范围"
+    公式编号、图表与页码对应 CVF 公开的十页正文和参考文献。未编号推导和教学算例用于解释概念。下文没有对作者的代码、补充材料或实验结果做复现验证。
 
 ---
 
@@ -218,6 +219,18 @@ $$
 符号解释：$D$ 是数据分布，$f_\theta$ 是带参数的检测器，期望符号代表对训练样本的损失取平均意义上的优化。
 
 这一式子说明：虽然中间过程强调背景建模、异常和因果关系，整体仍属于端到端监督学习问题。
+
+### 先从论文图里找出标签
+
+把 [第 4 页 Figure 3](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=4) 和 [第 5 页式 (12)](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=5) 放在一起。图中有多条特征分支，损失中却只出现目标存在性、定位和类别。沿着每条支路往回问一句，训练时谁能告诉它“对了多少”？
+
+| 对象 | 直接能从论文读出的信息 | 仍待验证的解释 |
+|---|---|---|
+| 最后一帧的检测结果 | 有标注参与计算检测损失 | 在新数据上依然准确 |
+| 中间的背景表示 | 参与后续运算，接受来自最终任务的梯度 | 与真实的无异常背景一一对应 |
+| 特征上的门控 | 可以改变各位置对后续计算的贡献 | 实现了因果图中所需的概率调整 |
+
+把右栏暂时留作假设。第 7 章会演示为什么同一个输出可以对应多种内部表示，第 9 章再判断表格能排除哪些解释。
 
 ### 3.2 Figure 3 如何阅读？
 
@@ -525,6 +538,9 @@ $$
 
 例如三个温度读数为 20、22、24，权重为 0.2、0.3、0.5，则加权平均为 22.6。相比普通平均，它允许不同数据项有不同贡献。
 
+??? question "同一组读数倒放，聚合结果还相同吗？"
+    若权重跟随时间槽位固定，倒放得到 $0.2\times24+0.3\times22+0.5\times20=21.4$。若权重跟着各读数一起倒序，结果仍是 22.6。这与视频课中“同时置换键和值”的推导相通。阅读论文时，要查清权重是按位置学习、由内容生成，还是两者兼有。
+
 论文将该思想用于多帧异常表征的学习式聚合。其时间权重由可学习参数经 Softmax 得到。原文没有明确说明这些权重是否对每个样本动态生成，因此不能直接把它等同于内容自适应的帧间 Attention。
 
 ### 5.6 HAL 小结
@@ -811,6 +827,20 @@ $$
 
 隐式监督的局限也很重要：最终检测损失变小，不能自动保证某个中间变量严格满足作者赋予它的物理含义。模型可能学到其他有利于最终任务的内部表示。因此，作者另外使用消融实验和可视化分析支持其解释。
 
+### 只看输出，能还原中间表示吗
+
+给一个两层标量模型输入 $x=3$，设 $h=ax$，预测 $\hat y=bh$，真值为 6，损失 $L=(\hat y-6)^2/2$。开始时 $a=b=1$，于是 $h=3$，$\hat y=3$，链式法则给出
+
+$$
+\frac{\partial L}{\partial a}
+=(\hat y-6)\,b\,x
+=(-3)\times1\times3=-9.
+$$
+
+没人给 $h$ 打标签，$a$ 仍能获得非零梯度。再比较 $(a,b)=(1,2)$ 与 $(2,1)$。两者对任何输入都输出 $2x$，但这里的 $h$ 分别是 3 和 6。仅凭输出一致就无法判定哪个 $h$ 符合某种物理解释。
+
+这个反例只说明最终监督本身不保证内部含义唯一。若要支持某种背景解释，可以另外取得同一场景的独立参照，先定义特征与参照应满足的关系，再检验它。这样的证据与最终任务分数回答不同问题。
+
 ---
 
 ## 八、实验结果：论文证据如何阅读？
@@ -863,6 +893,8 @@ Table 1 中部分对照异常检测方法未能收敛。这个现象说明该论
 三者之间不能直接画等号：参数量较少的模型可能仍有大量特征图计算或内存访问；FLOPs 较低不一定带来同比例的速度提升；FPS 还受到硬件、软件、批量大小、预处理和统计口径影响。
 
 对于多帧方法，还要特别注意论文中 FPS 究竟按输入视频帧还是输出窗口统计。若正文未明确，不应根据其 FPS 数字直接推导端到端流式系统的真实延迟。
+
+[Table 1 的表注](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=6) 给出两个重要条件。比较中的多帧方法使用五帧，FPS 在 RTX 4090 上测量。表中 CHAL 为 12.96 FPS。取倒数得到约 77.2 毫秒每个计数单位，它描述平均产出间隔。要估计另一台设备上从采集到出结果的时延，还缺输入组织、批量、并行方式与计时边界。这里不能据此给出 FPGA 的帧率。
 
 ### 8.4 Figure 4 和 Figure 5 如何阅读？
 
@@ -919,11 +951,26 @@ CBAM 的全称是 Convolutional Block Attention Module，是一种组合通道�
 
 论文报告的结果支持其特定 CRG 设计在所测试设置中的作用，但不能据此断言普通注意力不具备处理混杂信息的能力，也不能把性能差异直接认定为严格的因果效应。
 
+### 动手读表，先换一个比较对象
+
+打开 [第 8 页 Table 3](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=8)，只读 DAUB-H 的 mAP50 列。对照 [第 7 页 Table 2](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=7) 核实最后一行的归属。下列数值均为论文报告值。
+
+| 配置 | mAP50 | 参数量 |
+|---|---:|---:|
+| 去掉 CRG | 48.63% | 14.17 M |
+| 使用 CBAM | 50.45% | 15.13 M |
+| 使用 CRG | 54.28% | 15.69 M |
+
+??? question "有人说“CRG 提升了 3.83%”，这句话漏掉了什么？"
+    相对 CBAM，差值为 $54.28-50.45=3.83$ **个百分点**，相对增幅约为 $3.83/50.45=7.59\%$。若改为与去掉 CRG 比较，差值又变成 5.65 个百分点。必须给出数据集、指标、比较对象和单位。
+
+    两个模块相差约 0.56 M 参数，表格也未给出多次重复的离散程度。合理结论是作者在这组设置下观察到分数差异。仅靠这几行数据无法分离额外参数和机制本身的贡献，也无法验证第 6 章的后门识别条件。
+
 ### 9.6 Figure 9：不同异常强度和类型
 
 作者通过合成测试数据研究异常强度、异常类型与模型表现之间的关系。这个实验主要用于检验作者对异常感知机制的研究假设。
 
-应区分受控合成实验与真实数据泛化：合成数据能够控制部分变量，但其变化规律不一定完整覆盖实际环境。原文正文将更多实验细节指向附录，而本次提供的 PDF 仅含正文及参考文献，因此不扩展其未见设置。
+合成数据能够控制部分变量，但其变化规律不一定完整覆盖实际环境。原文将更多实验细节指向附录，本讲只依据正文，不推测额外设置。
 
 ### 9.7 Table 4：可见光场景的实验
 
@@ -1001,7 +1048,7 @@ CBAM 的全称是 Convolutional Block Attention Module，是一种组合通道�
 | 静态、动态表示是否完全解耦？ | 分支设计说明研究意图，但不足以单独证明解耦 |
 | 所有公式能否唯一确定实现？ | 部分符号、张量轴与操作细节需要进一步核对 |
 | 能否确认官方代码的具体模块？ | 本次未读取仓库源码，不能确认 |
-| 能否确认附录中的额外实验？ | 本次提供的 PDF 未含该附录，不补造实验细节 |
+| 能否确认附录中的额外实验？ | 本讲所用正文未含该附录，额外实验有待查阅 |
 
 ### 11.2 论文阅读地图
 
@@ -1140,11 +1187,11 @@ CBAM 的全称是 Convolutional Block Attention Module，是一种组合通道�
 | Focal Loss | Lin 等，Focal Loss for Dense Object Detection（原文参考文献 [20]） |
 | 因果推断 | Holland，Statistics and Causal Inference（原文参考文献 [14]）；另外可阅读结构因果模型和后门准则的基础教材 |
 | 异常检测 | 原文参考文献 [15] 的异常检测综述 |
-| 时空 Swin | 原文参考文献 [30]，重点理解局部窗口与时空建模概念 |
+| 时空 Swin | 正文式 (7) 附近引用的 [30] 是 TransVisDrone。追溯局部窗口的基础设计可另读 Liu 等的 [Video Swin Transformer](https://arxiv.org/abs/2106.13230) |
 | NWD | 原文参考文献 [37]，重点阅读概率分布距离的理论背景 |
 | 隐式神经表示 | Coordinate-based MLP、Fourier Features 等基础主题 |
 
-**原文及官方代码入口：** 以用户提供的 CVPR 2026 PDF 为准；论文首页注明官方仓库为 `https://github.com/UESTC-nnLab/CHAL`。本次仅依据论文正文讲解，不将仓库内容视为已经核验的证据。
+原文可从 [CVF 论文页](https://openaccess.thecvf.com/content/CVPR2026/html/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.html) 获取。[作者仓库](https://github.com/UESTC-nnLab/CHAL) 可用于进一步核对实现，本文未对源码作逐行核验。
 
 ---
 

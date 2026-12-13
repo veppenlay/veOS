@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 680 968" width="680" height="968" role="img" aria-labelledby="title desc">
+  <title id="title">从亮标签的原图坐标到响应图的峰值</title>
+  <desc id="desc">坐标从零开始。八列六行的原图中，亮标签占第 3、4 列和第 2、3 行。上下各补一行零后，标签左上角移到 (3, 3)。以此为左上角的三乘三窗口得到整数分数 1536，写入六乘六响应图的第 3 行第 3 列。</desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; }
+      .axes { text-anchor: middle; font-size: 22px; fill: #485572; }
+      .grid { fill: none; stroke: #aebbd3; stroke-width: 1.5; }
+      .body { font-size: 25px; fill: #263653; }
+      .head { font-size: 30px; font-weight: 700; fill: #293c88; }
+      .num { font-size: 28px; font-weight: 700; fill: #354ba9; }
+    </style>
+    <pattern id="pad" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#e5eaf4"/>
+      <path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#c6d1e4" stroke-width="2"/>
+    </pattern>
+    <g id="cols6" class="axes">
+      <text x="16" y="-12">0</text><text x="48" y="-12">1</text>
+      <text x="80" y="-12">2</text><text x="112" y="-12">3</text>
+      <text x="144" y="-12">4</text><text x="176" y="-12">5</text>
+    </g>
+    <g id="cols8" class="axes">
+      <use xlink:href="#cols6"/>
+      <text x="208" y="-12">6</text><text x="240" y="-12">7</text>
+    </g>
+    <g id="rows6" class="axes">
+      <text x="-21" y="24">0</text><text x="-21" y="56">1</text>
+      <text x="-21" y="88">2</text><text x="-21" y="120">3</text>
+      <text x="-21" y="152">4</text><text x="-21" y="184">5</text>
+    </g>
+    <g id="label">
+      <rect width="64" height="64" fill="#4055b8"/>
+      <path d="M32 0V64M0 32H64" stroke="#fff" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="680" height="968" rx="15" fill="#f6f8ff"/>
+  <path d="M0 66H680V16Q680 0 664 0H16Q0 0 0 16Z" fill="#354799"/>
+  <text x="340" y="43" font-size="25" fill="#fff" text-anchor="middle">坐标 (x, y) 从 0 开始　·　列 x 向右，行 y 向下</text>
+  <path d="M24 326H656M24 674H656" stroke="#cbd4eb" stroke-width="2"/>
+
+  <g transform="translate(56 114)">
+    <use xlink:href="#cols8"/><use xlink:href="#rows6"/>
+    <rect width="256" height="192" fill="#fff"/>
+    <path class="grid" d="M0 0H256V192H0ZM32 0V192M64 0V192M96 0V192M128 0V192M160 0V192M192 0V192M224 0V192M0 32H256M0 64H256M0 96H256M0 128H256M0 160H256"/>
+    <use xlink:href="#label" x="96" y="64"/>
+  </g>
+  <g class="body" transform="translate(344 0)">
+    <text class="head" y="124">原图 · 8 列 × 6 行</text>
+    <text y="169">蓝色四格的值均为 192</text>
+    <text class="num" y="215">[3, 5) × [2, 4)</text>
+    <text y="258">从 (3, 2) 开始取值</text>
+    <text y="295">不含第 5 列和第 4 行</text>
+  </g>
+
+  <g transform="translate(56 390)">
+    <use xlink:href="#cols8"/><use xlink:href="#rows6"/>
+    <g class="axes"><text x="-21" y="216">6</text><text x="-21" y="248">7</text></g>
+    <rect width="256" height="256" fill="#fff"/>
+    <rect width="256" height="32" fill="url(#pad)"/>
+    <rect y="224" width="256" height="32" fill="url(#pad)"/>
+    <path class="grid" d="M0 0H256V256H0ZM32 0V256M64 0V256M96 0V256M128 0V256M160 0V256M192 0V256M224 0V256M0 32H256M0 64H256M0 96H256M0 128H256M0 160H256M0 192H256M0 224H256"/>
+    <use xlink:href="#label" x="96" y="96"/>
+    <rect x="96" y="96" width="96" height="96" fill="none" stroke="#cf5608" stroke-width="5"/>
+    <circle cx="96" cy="96" r="6" fill="#cf5608"/>
+  </g>
+  <g class="body" transform="translate(344 0)">
+    <text class="head" y="398">补边 · 8 列 × 8 行</text>
+    <text y="444">上下各补一行 0</text>
+    <text class="num" y="491">(3, 2) → (3, 3)</text>
+    <text y="537" fill="#a84100" font-weight="700">橙框是 3 × 3 窗口</text>
+    <text y="581">左上四格权重为 2</text>
+    <text y="624">其余五格像素值为 0</text>
+  </g>
+
+  <g transform="translate(88 738)">
+    <use xlink:href="#cols6"/><use xlink:href="#rows6"/>
+    <rect width="192" height="192" fill="#fff"/>
+    <path class="grid" d="M0 0H192V192H0ZM32 0V192M64 0V192M96 0V192M128 0V192M160 0V192M0 32H192M0 64H192M0 96H192M0 128H192M0 160H192"/>
+    <rect x="96" y="96" width="32" height="32" fill="#087766"/>
+    <circle cx="112" cy="112" r="5" fill="#fff"/>
+    <path d="M128 112H242" stroke="#087766" stroke-width="3"/>
+  </g>
+  <g class="body" transform="translate(344 0)">
+    <text class="head" y="735">响应图 · 6 列 × 6 行</text>
+    <text y="782">窗口左上角决定写入位置</text>
+    <text y="859" fill="#066959" font-weight="700">峰值在第 3 行、第 3 列</text>
+    <text class="num" y="915">4 × 192 × 2 = 1536</text>
+  </g>
+</svg>

@@ -6,3 +6,8 @@
 .md-typeset img {
   border-radius: .2rem;
 }
+
+/* Let the equation keep its intrinsic width inside Material's scroll area. */
+.md-typeset div.arithmatex > mjx-container[jax="SVG"] > svg {
+  max-width: none;
+}
