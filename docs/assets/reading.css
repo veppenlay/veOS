@@ -11,3 +11,60 @@
 .md-typeset div.arithmatex > mjx-container[jax="SVG"] > svg {
   max-width: none;
 }
+
+/* Keep the labels of transparent textbook figures legible in both palettes. */
+.md-typeset .lesson-figure {
+  width: 100%;
+  margin: 1.3em auto;
+}
+
+.md-typeset .lesson-figure.compact {
+  max-width: 24rem;
+}
+
+.md-typeset .lesson-figure p {
+  margin: 0;
+}
+
+.md-typeset .lesson-figure a:has(> img) {
+  display: block;
+  padding: .55rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .32rem;
+  background: white;
+  cursor: zoom-in;
+}
+
+.md-typeset .lesson-figure img {
+  display: block;
+  width: 100%;
+  max-height: 32rem;
+  object-fit: contain;
+  margin: auto;
+}
+
+.md-typeset .lesson-figure figcaption {
+  max-width: none;
+  margin: .5rem auto 0;
+  color: var(--md-default-fg-color);
+  font-size: .7rem;
+  font-style: normal;
+  line-height: 1.55;
+}
+
+.md-typeset .lesson-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin: 1.3em auto;
+}
+
+.md-typeset .lesson-pair .lesson-figure {
+  margin: 0;
+}
+
+@media (max-width: 35em) {
+  .md-typeset .lesson-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

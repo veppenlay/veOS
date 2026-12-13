@@ -234,6 +234,10 @@ $$
 
 ### 3.2 Figure 3 如何阅读？
 
+[打开 CHAL 作者仓库的高清架构图](https://raw.githubusercontent.com/UESTC-nnLab/CHAL/main/readme/CHAL.png)　·　[对照论文 Figure 3 所在页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf#page=4)
+
+第一遍只走彩色区域之间的箭头。粉色区域从左往右看，先找到右上角的背景表示。绿色区域回到左端，把背景特征和观测特征并排看，注意相似度后面的 $1-S$。蓝色区域从右往左走，最后才能回到左下角的检测头。再看第二遍，找出底部红色损失箭头和绿色推理箭头各通向哪里。
+
 原论文 Figure 3 分为共享特征提取、SNF、HAL、CRG 和最终检测头。按照信息流理解即可，不必在初读时记住所有算子。
 
 ```text
@@ -350,6 +354,24 @@ $$
 $$
 
 当 $u=0.25$ 时，对应向量为 $[1,0,0,-1]$（忽略浮点数舍入）。原本一个标量坐标，现在成为四维特征向量。
+
+<figure id="pic-04-1" class="lesson-figure" markdown="1">
+
+[![位置编码第 6 到 9 维随位置变化的四条正弦及余弦曲线](images/04-wave.svg)](images/04-wave.svg)
+
+<figcaption markdown="1">[图 04-1](#figures) · 固定编码维度，横向读取一个分量怎样随位置变化。</figcaption>
+</figure>
+
+看横轴的 0 和 20 附近。蓝线和紫线是一对，它们变化得比绿线和红线更快。在某个位置画一条竖线，与四条曲线的交点就给出了这个位置的四个分量。这里借用一维位置编码说明读法，CHAL 的查询还涉及空间和时间。
+
+<figure id="pic-04-2" class="lesson-figure compact" markdown="1">
+
+[![位置编码矩阵，纵轴为位置，横轴为编码维度，颜色对应分量数值](images/04-code.svg)](images/04-code.svg)
+
+<figcaption markdown="1">[图 04-2](#figures) · 把上面的曲线按列放回矩阵，一个位置对应一整行。</figcaption>
+</figure>
+
+从矩阵左边选一列向下读，颜色交替明显。换到右边，颜色在这段位置范围内变化很慢。两张图的横轴含义已经交换。这里的色深记录编码分量，不能按注意力大小来读。
 
 为什么要做这种映射？普通 MLP 对不同频率函数的学习难度可能不同，直接输入坐标时常被观察到对低频函数的学习偏好。把不同频率的周期特征作为输入，可以为表达细节变化提供更丰富的基函数。该现象常称为 spectral bias（频谱偏置），但位置编码不保证高频结构一定被正确恢复。
 
@@ -943,6 +965,15 @@ Figure 7 展示外观异常、时序处理后表示以及最终异常表征的�
 
 这属于表征可视化证据。低维投影中的分离程度可能受降维方式、采样和展示方式影响，不能直接替代分类性能、置信度校准或因果识别分析。
 
+<figure id="pic-04-3" class="lesson-figure" markdown="1">
+
+[![同心圆、S 形曲面和方格经过四种不同困惑度的 t-SNE 降维结果](images/04-tsne.png)](images/04-tsne.png)
+
+<figcaption markdown="1">[图 04-3](#figures) · 固定输入，只改变可视化参数，点云的形状也会改变。</figcaption>
+</figure>
+
+只看第一行。最左边是同心圆，后四幅是同一组点在不同困惑度下的投影。某一列里红点断成几段，不等于数据突然增加了几个类别。回看论文的表征图，先问各组有没有用相同样本、相同的降维与展示条件，再把观察与消融表相互核对。这组对照来自独立教学实验，不代表 CHAL 使用了相同的降维配置。
+
 ### 9.5 Figure 8 与 Table 3：CRG 分析
 
 Figure 8 比较引入 CRG 前后的特征热图。Table 3 将 CRG 与普通 Self-Attention、CBAM 等注意力机制进行对比。
@@ -1202,3 +1233,12 @@ CHAL 的研究逻辑是从背景正常性出发，将研究问题表述为异常
 学习本论文时，应同时掌握其神经网络和数学概念，以及论文证据的边界：异常不代表真实原因；中间变量的命名不代表其语义已经得到严格证明；因果启发的网络设计不等同于严格的因果识别。
 
 当你能够独立解释这三个区别，并阅读 Figure 3、理解式 (1)–(12) 的作用以及实验表格的证据含义，就已经建立了阅读这篇论文所需要的主要知识框架。
+
+## 插图来源与许可 { #figures }
+
+- [图 04-1](#pic-04-1)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，正弦编码曲线](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-2](#pic-04-2)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，位置编码矩阵](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 04-3](#pic-04-3)　The scikit-learn developers，[t-SNE 与困惑度的对照实验](https://scikit-learn.org/stable/auto_examples/manifold/plot_t_sne_perplexity.html) · [BSD 3-Clause](images/scikit-learn-BSD-3-Clause.txt)
+- CHAL 架构图　Duan 等，[作者仓库图示](https://github.com/UESTC-nnLab/CHAL/blob/main/readme/CHAL.png) · [CVF 论文页](https://openaccess.thecvf.com/content/CVPR2026/html/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.html)。文中直接链接原作。
+
+《动手学深度学习》的插图沿用教材原图。[中文版第二版许可](https://github.com/smolix/d2l-neu/blob/main/LICENSE)。

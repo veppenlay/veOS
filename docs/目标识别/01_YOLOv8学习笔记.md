@@ -4,6 +4,28 @@
 
 这节课先把这四行算完，再追问它们从哪里来。只需要会算矩形面积。第一次读到第八节末，能解释两次筛选分别会丢掉什么，就可以先去看图像怎样变成数字。第九节的损失推导和第十节的 DETR 对比留作深入阅读。[第十一节](#yolov8)可以随时用来查某个数字出现在训练还是推理阶段。
 
+先看一个同样会数错的例子。遮住第二幅图，只读第一幅图框上的类别和分数。假设每个分数超过 0.5 的框都算一次，程序会报出几只动物？
+
+<div class="lesson-pair" markdown="1">
+
+<figure id="pic-01-1" class="lesson-figure" markdown="1">
+
+[![猫狗照片上，三个互相重叠的狗框与一个猫框](images/01-nms-a.svg)](images/01-nms-a.svg)
+
+<figcaption markdown="1">[图 01-1](#figures) · 去重前，四个框都超过 0.5。</figcaption>
+</figure>
+
+<figure id="pic-01-2" class="lesson-figure" markdown="1">
+
+[![同一张照片经非极大值抑制后留下一个狗框和一个猫框](images/01-nms-b.svg)](images/01-nms-b.svg)
+
+<figcaption markdown="1">[图 01-2](#figures) · 去重后，每只动物各保留一个框。</figcaption>
+</figure>
+
+</div>
+
+图中三条狗框几乎落在同一位置。仅提高分数门槛也许能解决这张照片，但如果猫的分数只有 0.62 呢？下面把照片换成能精确手算的纸盒。图里的猫狗分数是教材演示值，纸盒表是另一组独立数据。
+
 ## 先读懂一张预测表 { #boxes }
 
 在一张已经处理好的 $640\times640$ 图片上，取左上角为原点。横坐标 $x$ 向右增大，纵坐标 $y$ 向下增大。矩形写成 `(左, 上, 右, 下)`，坐标量的是边界，宽度直接用右减左。分数越大，模型越倾向于在这里报出纸盒。0.94 能用来排序，单凭这一个数还无法保证同样得分的 100 个框里恰好有 94 个正确。
@@ -18,6 +40,15 @@
 这是手工构造的四个候选。为看清几何关系，假设其他候选分数都很低。A 的宽为 $116-68=48$，高为 $172-140=32$。B 的尺寸相同，整体向右移了 8 个像素。试着只画水平方向，两个框的公共部分从 76 延伸到 116，宽 40。它们在高度上完全重合。
 
 **第一次筛选看分数。** 只保留分数大于 0.50 的候选，D 出局。A 和 B 都很有把握，调分数门槛能否只去掉 B，又留下 C？任何能留下 0.62 的门槛都会同时留下 0.87。还需要利用位置。
+
+<figure id="pic-01-3" class="lesson-figure compact" markdown="1">
+
+[![上半部着色区域为交集，下半部着色区域为并集](images/01-iou.svg)](images/01-iou.svg)
+
+<figcaption markdown="1">[图 01-3](#figures) · 蓝色面积相除，重叠的部分在分母里只算一次。</figcaption>
+</figure>
+
+试着用手指沿下图形的外轮廓走一圈。要是直接用 A 的面积加 B 的面积，中间一块就算了两次。先减去这块，再把它当作分子。
 
 **第二次筛选看重叠。** 先留下分数最高的 A。A 和 B 共同覆盖的面积为 $40\times32$，合起来覆盖的面积为 $(48+48-40)\times32$。相除得到 $5/7\approx0.714$。这个比值叫交并比，简写 IoU。约定同类别候选和已选框的 IoU 大于 0.50 时抑制低分框，B 被抑制，C 与 A 完全分开，得以保留。程序最后报告两个纸盒。
 
@@ -86,6 +117,15 @@ YOLO 的核心任务是同时解决两个问题：
 ```
 
 其基本思想是：先寻找可能存在目标的区域，再对这些区域进行进一步判断。
+
+<figure id="pic-01-4" class="lesson-figure" markdown="1">
+
+[![Faster R-CNN 让共享特征进入区域提议网络，再按区域分类回归](images/01-stage.svg)](images/01-stage.svg)
+
+<figcaption markdown="1">[图 01-4](#figures) · Faster R-CNN 中，虚线框负责提出候选区域。</figcaption>
+</figure>
+
+从左下角的 CNN 向右走，沿虚线框中的分支回到 RoI pooling。这里汇合了两样东西，一份是原来的特征图，一份是要去哪些位置取特征的区域提议。上方的分类和定位因此可以逐区域进行。
 
 而 YOLO 的思想是直接从整张图片的特征中预测目标。
 
@@ -273,6 +313,15 @@ $$
 | 浅层特征 | 高 | 丰富 | 较弱 |
 | 中层特征 | 中 | 中等 | 中等 |
 | 深层特征 | 低 | 较少 | 较强 |
+
+<figure id="pic-01-5" class="lesson-figure" markdown="1">
+
+[![SSD 在基础网络及多尺度特征图上分别预测类别和边界框](images/01-multi.svg)](images/01-multi.svg)
+
+<figcaption markdown="1">[图 01-5](#figures) · 观察 SSD 在几种分辨率上分别接出预测分支的位置。</figcaption>
+</figure>
+
+对照另一个单阶段检测器 SSD。先用手遮住所有标有 Anchor box 的框，只看蓝色特征块在哪里分出箭头。不同分辨率各自作预测，已经利用了多个尺度。接下来要多问一步，细网格上作预测的分支，怎样拿到深层的语义信息？这里借 SSD 讲多尺度预测，图中的锚框设计不直接套到 YOLOv8。
 
 既然不同层各有优势，能不能将它们融合起来？这就是 Neck 的基本设计动机。
 
@@ -1403,3 +1452,13 @@ $$
 初次阅读，先用 [05 的条纹实验](05_数字图像处理与红外成像基础.md#alias)看清采样，再用 [14 的坐标实验](14_图像预处理_坐标变换与软件接口.md#restore)把框画回照片。已经能独立完成这两步，可以直接进入 [02 的 CNN 单元](02_YOLOv8进阶自学讲义.md)。重点掌握卷积核学习的内容、输入与输出通道的关系、特征图尺寸计算和感受野的形成，再追踪 C2f、SPPF 和多尺度融合结构的内部张量运算。
 
 本次讲解主要建立整体知识框架，尚未展开各模块的内部张量运算和 PyTorch 源码实现。
+
+## 插图来源与许可 { #figures }
+
+- [图 01-1](#pic-01-1)　Alexander J. Smola，[《动手学深度学习》20.4.4，候选框](https://zh.d2l.ai/chapter_computer-vision/anchor.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 01-2](#pic-01-2)　Alexander J. Smola，[《动手学深度学习》20.4.4，非极大值抑制结果](https://zh.d2l.ai/chapter_computer-vision/anchor.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 01-3](#pic-01-3)　Alexander J. Smola，[《动手学深度学习》图 20.4.1，交并比](https://zh.d2l.ai/chapter_computer-vision/anchor.html#fig-iou) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 01-4](#pic-01-4)　Alexander J. Smola，[《动手学深度学习》图 20.8.4，Faster R-CNN](https://zh.d2l.ai/chapter_computer-vision/rcnn.html#fig-faster-r-cnn) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 01-5](#pic-01-5)　Alexander J. Smola，[《动手学深度学习》图 20.7.1，单发多框检测](https://zh.d2l.ai/chapter_computer-vision/ssd.html#fig-ssd) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+《动手学深度学习》的插图沿用教材原图。[中文版第二版许可](https://github.com/smolix/d2l-neu/blob/main/LICENSE)。
