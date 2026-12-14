@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同一段信号的三个视角</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f7ff;color:#152650;font:14px/1.6 system-ui;padding:10px;border-radius:12px}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}select{font:inherit;padding:4px}canvas{width:100%;height:380px;display:block}p{margin:2px 0}b{color:#1f4aa8}</style>
+<header><strong>256 Hz · 一秒 · 无噪声</strong><label>窗长 <select id="n"><option>32</option><option selected>64</option><option>128</option><option>256</option></select> 点</label></header>
+<canvas aria-label="左右两列比较原波形和倒放波形，整段幅值谱相同，频率出现的顺序相反"></canvas>
+<p id="info" aria-live="polite"></p><p>横轴向右增大。热图从下到上为 0 至 64 Hz，亮黄色代表较强响应。每列是一帧。</p>
+<script>
+const c=document.querySelector('canvas'),ctx=c.getContext('2d'),n=document.querySelector('select')
+function draw(){
+const W=c.clientWidth,L=28,w=(W-L-18)/2,N=+n.value,M=1+(256-N)/16
+c.width=W*2;c.height=760;ctx.scale(2,2);ctx.font='12px system-ui'
+function text(t,x,y){ctx.fillStyle='#182c56';ctx.fillText(t,x,y)}
+function spectrum(x,start,len,hann){
+let out=[]
+for(let k=0;k<=len/4;k++){
+let re=0,im=0
+for(let i=0;i<len;i++){
+let z=x[i+start]*(hann?.5-.5*Math.cos(2*Math.PI*i/len):1),a=2*Math.PI*k*i/len
+re+=z*Math.cos(a);im-=z*Math.sin(a)}
+out.push(Math.hypot(re,im)*(hann?4:2)/len)}
+return out}
+const a=Array.from({length:256},(_,i)=>Math.sin(2*Math.PI*(i<128?12:44)*i/256))
+for(let j=0;j<2;j++){
+let x=j?a.slice().reverse():a, l=L+j*(w+12)
+text(j?'B · 先高后低':'A · 先低后高',l,21)
+for(let y of [35,150,260]){ctx.fillStyle='white';ctx.fillRect(l,y,w,80)}
+ctx.strokeStyle='#294fc8';ctx.beginPath()
+x.forEach((v,i)=>ctx.lineTo(l+i*w/256,75-33*v));ctx.stroke()
+text('0',l,129);text('1 秒',l+w-25,129)
+let f=spectrum(x,0,256,false)
+f.forEach((v,k)=>{ctx.fillStyle='#007d76';ctx.fillRect(l+k*w/65,230-v*140,Math.max(1,w/65),v*140)})
+for(let k of [12,44])text(k,l+k*w/65-5,158)
+text('0',l,245);text('64 Hz',l+w-34,245)
+for(let m=0;m<M;m++){
+let s=spectrum(x,m*16,N,true)
+s.forEach((v,k)=>{let z=Math.min(1,v);ctx.fillStyle='rgb('+Math.round(19+235*z)+','+Math.round(37+182*z)+','+Math.round(92-43*z)+')';ctx.fillRect(l+m*w/M,260+(s.length-k-1)*90/s.length,w/M+.3,90/s.length+.3)})}
+text('首帧',l,368);if(M>1)text('末帧',l+w-25,368)}
+text('波形',0,32);text('频谱',0,147);text('时频',0,256)
+document.querySelector('#info').textContent='每窗 '+N/256+' 秒 · 频点间隔 '+256/N+' Hz · '+M+' 帧。'+(M===1?'只剩一帧，已无法比较前后。':'比较左右两图亮带的位置。')}
+n.onchange=draw;window.onresize=draw;draw()
+</script></html>

@@ -1,0 +1,3 @@
+object_id,record_id,device_id,batch_id,start_utc,fs_hz,channels,samples,unit,gain,label,label_source,event_start_s,event_end_s,path,quality,split
+P01,R01,D1,B1,2026-01-01T00:00:00Z,256,1,2560,V,2,A,manual,2,3,example01.csv,ok,train
+P02,R02,D2,B2,2026-01-03T00:00:00Z,256,1,2560,V,1,B,manual,4,5,example02.csv,ok,val
