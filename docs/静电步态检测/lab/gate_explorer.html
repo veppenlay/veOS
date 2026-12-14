@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LCB 共识池化与双门槛动态软门控实验台</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f7ff;color:#152650;font:13.5px/1.55 system-ui,-apple-system,sans-serif;padding:12px}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  button{font:inherit;font-size:12.5px;padding:4px 9px;border:1px solid #294fc8;background:#fff;color:#1f4aa8;border-radius:6px;cursor:pointer}
+  button:hover{background:#eef2ff}
+  .grid{display:grid;grid-template-columns:minmax(250px,1.05fr) minmax(270px,1.25fr);gap:12px;align-items:start}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid #d7e0f5;border-radius:10px;padding:11px 13px}
+  .card h3{margin:0 0 8px;font-size:13.5px;color:#152650}
+  .row{display:grid;grid-template-columns:120px 1fr 44px;align-items:center;gap:8px;margin:5px 0;font-size:12.8px}
+  input[type=range]{width:100%;accent-color:#294fc8}
+  .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#1f4aa8}
+  canvas{width:100%;height:265px;display:block;border-radius:6px}
+  .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:10px}
+  .pill{background:#f7f9ff;border:1px solid #d7e0f5;border-radius:8px;padding:7px 9px;font-size:12.5px}
+  .pill span{display:block;color:#52607a;font-size:11.5px}
+  .pill b{font-size:15px;color:#152650}
+  .verdict-fall{background:#fdecea;border-color:#e5a9a2}
+  .verdict-fall b{color:#a82419}
+  .verdict-daily{background:#e7f6f4;border-color:#9dd6cf}
+  .verdict-daily b{color:#00635d}
+</style>
+<div class="presets">
+  <button type="button" onclick="applyPreset(0.88,0.91,0.85,0.64,0.78)">例 1：高共识跌倒 + 归纳兜底</button>
+  <button type="button" onclick="applyPreset(0.82,0.34,0.37,0.72,0.70)">例 2：坐蹲单专家误激（LCB 拦截）</button>
+  <button type="button" onclick="applyPreset(0.48,0.46,0.44,0.92,0.93)">例 3：工作区 II 模糊抑制</button>
+  <button type="button" onclick="applyPreset(0.48,0.46,0.44,0.76,0.95)">例 4：工作区 III 高置信校准</button>
+</div>
+<div class="grid">
+  <div class="card">
+    <h3>全局三专家与检索输入</h3>
+    <div class="row"><span>Phys-Spec2D p₁</span><input id="p1" type="range" min="0" max="1" step="0.01" value="0.82"><span class="val" id="v_p1"></span></div>
+    <div class="row"><span>Phys-GSL p₂</span><input id="p2" type="range" min="0" max="1" step="0.01" value="0.34"><span class="val" id="v_p2"></span></div>
+    <div class="row"><span>Phys-SpecGST p₃</span><input id="p3" type="range" min="0" max="1" step="0.01" value="0.37"><span class="val" id="v_p3"></span></div>
+    <div class="row"><span>分歧惩罚 λ_LCB</span><input id="lam" type="range" min="0" max="1" step="0.05" value="0.25"><span class="val" id="v_lam"></span></div>
+    <hr style="border:none;border-top:1px solid #e6ecfa;margin:9px 0">
+    <div class="row"><span>日常最高分 s₀</span><input id="s0" type="range" min="0.50" max="1.00" step="0.01" value="0.76"><span class="val" id="v_s0"></span></div>
+    <div class="row"><span>跌倒最高分 s₁</span><input id="s1" type="range" min="0.50" max="1.00" step="0.01" value="0.95"><span class="val" id="v_s1"></span></div>
+    <div style="font-size:11.8px;color:#52607a;margin-top:6px">
+      固定门控参数：θ_s = 0.82，δ_s = 0.12，δ_m = 0.07，τ_r = 0.035。
+    </div>
+  </div>
+  <div class="card">
+    <h3>双门槛软门控曲面 α(s_max, Δs)</h3>
+    <canvas id="map" aria-label="双门槛软门控热图与当前工作点位置"></canvas>
+  </div>
+</div>
+<div class="out" id="out" aria-live="polite"></div>
+<script>
+const ids = ['p1','p2','p3','lam','s0','s1'];
+const el = Object.fromEntries(ids.map(k => [k, document.getElementById(k)]));
+const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+const out = document.getElementById('out');
+
+function clip01(x){ return Math.max(0, Math.min(1, x)); }
+function sigmoid(x){ return 1 / (1 + Math.exp(-x)); }
+
+function applyPreset(p1,p2,p3,s0,s1){
+  el.p1.value=p1; el.p2.value=p2; el.p3.value=p3; el.s0.value=s0; el.s1.value=s1; el.lam.value=0.25;
+  update();
+}
+
+function colorScale(a){
+  // Smooth cream -> teal -> deep indigo
+  const r = Math.round(252 - a * 212);
+  const g = Math.round(250 - a * 188);
+  const b = Math.round(218 - a * 70 + (a > 0.5 ? (a - 0.5) * 40 : 0));
+  return `rgb(${r},${g},${b})`;
+}
+
+function update(){
+  ids.forEach(k => document.getElementById('v_' + k).textContent = parseFloat(el[k].value).toFixed(2));
+  const p1 = +el.p1.value, p2 = +el.p2.value, p3 = +el.p3.value, lam = +el.lam.value;
+  const s0 = +el.s0.value, s1 = +el.s1.value;
+  const mu = (p1 + p2 + p3) / 3;
+  const sigma = Math.sqrt(((p1-mu)**2 + (p2-mu)**2 + (p3-mu)**2) / 3);
+  const pLcb = clip01(mu - lam * sigma);
+
+  const sMax = Math.max(s0, s1);
+  const ds = Math.abs(s1 - s0);
+  const pLoc = sigmoid((s1 - s0) / 0.035);
+  const alpha = clip01((sMax - 0.82) / 0.12) * clip01(ds / 0.07);
+  const pFinal = (1 - alpha) * pLcb + alpha * pLoc;
+
+  let regime = '工作区 III · 高置信校准';
+  if (sMax <= 0.82) regime = '工作区 I · 归纳兜底';
+  else if (ds < 0.04) regime = '工作区 II · 模糊抑制';
+
+  // Draw heatmap
+  const W = cv.clientWidth, H = 265;
+  cv.width = W * 2; cv.height = H * 2;
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const L = 42, R = 14, T = 10, B = 32, pw = W - L - R, ph = H - T - B;
+  const cols = 70, rows = 44;
+  for (let cx = 0; cx < cols; cx++) {
+    const sm = 0.65 + (cx + 0.5) / cols * 0.35;
+    for (let cy = 0; cy < rows; cy++) {
+      const d = (rows - cy - 0.5) / rows * 0.20;
+      const a = clip01((sm - 0.82) / 0.12) * clip01(d / 0.07);
+      ctx.fillStyle = colorScale(a);
+      ctx.fillRect(L + cx * pw / cols, T + cy * ph / rows, pw / cols + 0.6, ph / rows + 0.6);
+    }
+  }
+  ctx.strokeStyle = '#9aa8c7'; ctx.strokeRect(L, T, pw, ph);
+
+  // Threshold dashed lines
+  const xTh = L + (0.82 - 0.65) / 0.35 * pw;
+  const yTh = T + (1 - 0.07 / 0.20) * ph;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeStyle = '#c44536'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(xTh, T); ctx.lineTo(xTh, T + ph); ctx.stroke();
+  ctx.strokeStyle = '#b87400';
+  ctx.beginPath(); ctx.moveTo(L, yTh); ctx.lineTo(L + pw, yTh); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Labels on heatmap
+  ctx.font = '11px system-ui'; ctx.fillStyle = '#33415c';
+  ctx.fillText('0.65', L - 6, T + ph + 14); ctx.fillText('0.82', xTh - 11, T + ph + 14); ctx.fillText('1.00', L + pw - 20, T + ph + 14);
+  ctx.fillText('s_max', L + pw / 2 - 16, T + ph + 27);
+  ctx.fillText('0.20', 8, T + 10); ctx.fillText('0.07', 8, yTh + 4); ctx.fillText('0.00', 8, T + ph);
+  ctx.fillStyle = '#9c2d23'; ctx.fillText('I 兜底', L + 8, T + 22);
+  ctx.fillStyle = '#8d5800'; ctx.fillText('II 模糊抑制', xTh + 8, T + ph - 8);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('III 校准', L + pw - 48, T + 22);
+
+  // Current operating point crosshair
+  const px = L + clip01((sMax - 0.65) / 0.35) * pw;
+  const py = T + (1 - clip01(ds / 0.20)) * ph;
+  ctx.fillStyle = '#c44536'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  const isFall = pFinal >= 0.5;
+  out.innerHTML =
+    `<div class="pill"><span>全局均值 μ / 分歧 σ</span><b>${mu.toFixed(3)} / ${sigma.toFixed(3)}</b></div>` +
+    `<div class="pill"><span>全局共识 p_LCB</span><b>${pLcb.toFixed(3)}</b></div>` +
+    `<div class="pill"><span>检索局部分数 p_loc</span><b>${pLoc.toFixed(3)}</b></div>` +
+    `<div class="pill"><span>门控权重 α(x)</span><b>${alpha.toFixed(3)}</b></div>` +
+    `<div class="pill"><span>当前工作区</span><b style="font-size:13px">${regime}</b></div>` +
+    `<div class="pill ${isFall ? 'verdict-fall' : 'verdict-daily'}"><span>最终融合 p_final</span><b>${pFinal.toFixed(3)} → ${isFall ? '跌倒 (1)' : '日常 (0)'}</b></div>`;
+}
+
+ids.forEach(k => el[k].oninput = update);
+window.onresize = update;
+update();
+</script>
+</html>

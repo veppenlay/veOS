@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>极性等变带限前端与 RC 相空间交互实验</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f7ff;color:#152650;font:13.5px/1.55 system-ui,-apple-system,sans-serif;padding:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#fff;border:1px solid #d7e0f5;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .bar label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  select,input[type=range]{font:inherit;accent-color:#294fc8}
+  button{font:inherit;padding:4px 10px;border:1px solid #294fc8;background:#eef2ff;color:#1f4aa8;border-radius:6px;cursor:pointer}
+  button.active{background:#294fc8;color:#fff}
+  canvas{width:100%;height:330px;display:block;background:#fff;border:1px solid #d7e0f5;border-radius:10px}
+  .stats{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:8px;padding:8px 12px;background:#fff;border:1px solid #d7e0f5;border-radius:10px;font-size:13px}
+  .stats b{color:#1f4aa8}
+  .note{margin:6px 2px 0;font-size:12.5px;color:#445473}
+</style>
+<div class="bar">
+  <label>合成样本
+    <select id="sample">
+      <option value="fall" selected>样本 F（跌倒 · 触地后静默）</option>
+      <option value="sit">样本 S（快速坐下 · 双峰回落）</option>
+    </select>
+  </label>
+  <button id="flipBtn" type="button">极性反转 (× −1): 关</button>
+  <button id="noiseBtn" type="button">100 Hz 纹波: 关</button>
+  <label>幅值缩放 c=<span id="scaleVal">1.0</span>
+    <input id="scale" type="range" min="0.2" max="2.5" step="0.1" value="1.0">
+  </label>
+  <label>RC 常数 τ=<span id="tauVal">6</span> 帧
+    <input id="tau" type="range" min="1" max="20" step="1" value="6">
+  </label>
+</div>
+<canvas id="cv" aria-label="三联图展示原始与带限规范波形、Teager-Kaiser 偶不变能量以及因果 RC 相空间轨线"></canvas>
+<div class="stats" id="stats" aria-live="polite"></div>
+<p class="note">提示：点击“极性反转”并拖动“幅值缩放”观察：规范波形严格反号但幅值恒定；Teager 能量与相轨迹半径完全不变；相空间轨线绕原点旋转 180°，旋转方向（辛面积旋度）仍保持不变。</p>
+<script>
+const FS = 800, N = 4000;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const selSample = document.getElementById('sample');
+const flipBtn = document.getElementById('flipBtn');
+const noiseBtn = document.getElementById('noiseBtn');
+const rngScale = document.getElementById('scale');
+const rngTau = document.getElementById('tau');
+const statsEl = document.getElementById('stats');
+let flipped = false, noisy = false;
+
+// Build 21-tap Gaussian kernel (sigma=3.5)
+const K = [];
+let ksum = 0;
+for (let i = -10; i <= 10; i++) { const v = Math.exp(-0.5 * (i / 3.5) ** 2); K.push(v); ksum += v; }
+for (let i = 0; i < K.length; i++) K[i] /= ksum;
+
+function baseWave(kind) {
+  const x = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const t = i / FS;
+    if (kind === 'fall') {
+      const pre = 0.22 * Math.exp(-0.5 * ((t - 1.35) / 0.16) ** 2);
+      const imp = 1.00 * Math.exp(-0.5 * ((t - 2.00) / 0.085) ** 2) * Math.cos(2 * Math.PI * 4.2 * (t - 2.00));
+      const hi  = -0.55 * Math.exp(-0.5 * ((t - 2.14) / 0.055) ** 2) * Math.sin(2 * Math.PI * 9.5 * (t - 2.14));
+      x[i] = pre + imp + hi;
+    } else {
+      const d1 = 0.95 * Math.exp(-0.5 * ((t - 2.00) / 0.11) ** 2) * Math.cos(2 * Math.PI * 3.4 * (t - 2.00));
+      const d2 = -0.62 * Math.exp(-0.5 * ((t - 3.15) / 0.18) ** 2) * Math.cos(2 * Math.PI * 2.1 * (t - 3.15));
+      x[i] = d1 + d2;
+    }
+  }
+  return x;
+}
+
+function gaugeNorm(x) {
+  const xs = new Float64Array(N);
+  const half = 10;
+  for (let i = 0; i < N; i++) {
+    let num = 0, den = 0;
+    for (let k = -half; k <= half; k++) {
+      const j = i + k;
+      if (j >= 0 && j < N) { const w = K[k + half]; num += x[j] * w; den += w; }
+    }
+    xs[i] = num / den;
+  }
+  let mean = 0;
+  for (let i = 0; i < N; i++) mean += xs[i];
+  mean /= N;
+  let sq = 0;
+  for (let i = 0; i < N; i++) { xs[i] -= mean; sq += xs[i] * xs[i]; }
+  const rms = Math.sqrt(sq / N + 1e-12);
+  for (let i = 0; i < N; i++) xs[i] /= rms;
+  return xs;
+}
+
+function draw() {
+  const kind = selSample.value;
+  const sc = parseFloat(rngScale.value);
+  const tau = parseFloat(rngTau.value);
+  document.getElementById('scaleVal').textContent = sc.toFixed(1);
+  document.getElementById('tauVal').textContent = tau.toFixed(0);
+  flipBtn.textContent = '极性反转 (× −1): ' + (flipped ? '开' : '关');
+  flipBtn.classList.toggle('active', flipped);
+  noiseBtn.textContent = '100 Hz 纹波: ' + (noisy ? '开' : '关');
+  noiseBtn.classList.toggle('active', noisy);
+
+  const ref = baseWave(kind);
+  const raw = new Float64Array(N);
+  const sgn = flipped ? -1 : 1;
+  for (let i = 0; i < N; i++) {
+    const t = i / FS;
+    raw[i] = sgn * sc * ref[i] + (noisy ? 0.12 * Math.sin(2 * Math.PI * 100 * t) : 0);
+  }
+  const refG = gaugeNorm(ref);
+  const g = gaugeNorm(raw);
+
+  // Teager-Kaiser energy on gauge-normalized waveform
+  const tk = new Float64Array(N);
+  let maxTk = 1e-9;
+  for (let i = 1; i < N - 1; i++) {
+    tk[i] = g[i] * g[i] - g[i - 1] * g[i + 1];
+    if (Math.abs(tk[i]) > maxTk) maxTk = Math.abs(tk[i]);
+  }
+
+  // Downsample by 32 -> 125 frames (25 Hz) for causal RC phase trajectory
+  const T = Math.floor(N / 32);
+  const v = new Float64Array(T), q = new Float64Array(T);
+  const alpha = Math.exp(-1 / tau);
+  let v2 = 0, q2 = 0;
+  for (let i = 0; i < T; i++) {
+    v[i] = g[i * 32];
+    q[i] = (i > 0 ? alpha * q[i - 1] : 0) + (1 - alpha) * v[i];
+    v2 += v[i] * v[i]; q2 += q[i] * q[i];
+  }
+  const vRms = Math.sqrt(v2 / T + 1e-6), qRms = Math.sqrt(q2 / T + 1e-6);
+  const qh = new Float64Array(T), vh = new Float64Array(T);
+  let maxR = 0, maxCurl = 0;
+  for (let i = 0; i < T; i++) {
+    qh[i] = q[i] / qRms; vh[i] = v[i] / vRms;
+    const r = Math.hypot(qh[i], vh[i]);
+    if (r > maxR) maxR = r;
+    if (i > 0) {
+      const c = Math.abs(qh[i - 1] * vh[i] - vh[i - 1] * qh[i]);
+      if (c > maxCurl) maxCurl = c;
+    }
+  }
+
+  // Compute max equivariance diff vs signed reference
+  let maxDiff = 0;
+  for (let i = 0; i < N; i++) {
+    const d = Math.abs(g[i] - sgn * refG[i]);
+    if (d > maxDiff) maxDiff = d;
+  }
+
+  // Canvas drawing (3 panels)
+  const W = cv.clientWidth, H = 330;
+  cv.width = W * 2; cv.height = H * 2;
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '12px system-ui';
+
+  const pad = 14, gap = 16, pw = (W - 2 * pad - 2 * gap) / 3;
+  const top = 30, ph = H - 56;
+
+  function panelFrame(idx, title) {
+    const x0 = pad + idx * (pw + gap);
+    ctx.fillStyle = '#fafcff';
+    ctx.fillRect(x0, top, pw, ph);
+    ctx.strokeStyle = '#d7e0f5';
+    ctx.strokeRect(x0, top, pw, ph);
+    ctx.fillStyle = '#152650';
+    ctx.font = 'bold 12px system-ui';
+    ctx.fillText(title, x0 + 2, 20);
+    return x0;
+  }
+
+  // Panel 1: Raw vs Gauge-normalized
+  const x0 = panelFrame(0, '1. 原始(浅) vs 规范 x̃(深)');
+  const mid1 = top + ph / 2;
+  ctx.strokeStyle = '#e5ebf5'; ctx.beginPath(); ctx.moveTo(x0, mid1); ctx.lineTo(x0 + pw, mid1); ctx.stroke();
+  ctx.strokeStyle = '#b9c6e4'; ctx.lineWidth = 1.1; ctx.beginPath();
+  for (let i = 0; i < N; i += 4) {
+    const px = x0 + (i / N) * pw, py = mid1 - (raw[i] / 2.8) * (ph * 0.44);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#294fc8'; ctx.lineWidth = 1.6; ctx.beginPath();
+  for (let i = 0; i < N; i += 4) {
+    const px = x0 + (i / N) * pw, py = mid1 - (g[i] / 8.0) * (ph * 0.44);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#52607a'; ctx.font = '11px system-ui';
+  ctx.fillText('0 s', x0 + 4, top + ph + 15); ctx.fillText('5 s', x0 + pw - 20, top + ph + 15);
+
+  // Panel 2: Teager-Kaiser Instant Energy (Z2-even!)
+  const x1 = panelFrame(1, '2. Teager 能量 Ψ(x̃) (偶不变)');
+  const base2 = top + ph * 0.80;
+  ctx.strokeStyle = '#e5ebf5'; ctx.beginPath(); ctx.moveTo(x1, base2); ctx.lineTo(x1 + pw, base2); ctx.stroke();
+  ctx.strokeStyle = '#007d76'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < N; i += 4) {
+    const px = x1 + (i / N) * pw, py = base2 - (tk[i] / Math.max(maxTk, 1)) * (ph * 0.68);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#52607a'; ctx.font = '11px system-ui';
+  ctx.fillText('0 s', x1 + 4, top + ph + 15); ctx.fillText('5 s', x1 + pw - 20, top + ph + 15);
+
+  // Panel 3: Causal RC Phase Plane (q_hat, v_hat)
+  const x2 = panelFrame(2, '3. 因果 RC 相轨线 (q̂_t, v̂_t)');
+  const cx = x2 + pw / 2, cy = top + ph / 2, lim = Math.max(4.5, maxR * 1.12);
+  ctx.strokeStyle = '#e5ebf5';
+  ctx.beginPath(); ctx.moveTo(x2, cy); ctx.lineTo(x2 + pw, cy); ctx.moveTo(cx, top); ctx.lineTo(cx, top + ph); ctx.stroke();
+  ctx.strokeStyle = kind === 'fall' ? '#294fc8' : '#007d76'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < T; i++) {
+    const px = cx + (qh[i] / lim) * (pw * 0.44);
+    const py = cy - (vh[i] / lim) * (ph * 0.44);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  // Highlight t = 2.0 s (frame 50)
+  const px50 = cx + (qh[50] / lim) * (pw * 0.44), py50 = cy - (vh[50] / lim) * (ph * 0.44);
+  ctx.fillStyle = '#c44536'; ctx.beginPath(); ctx.arc(px50, py50, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#52607a'; ctx.font = '11px system-ui';
+  ctx.fillText('横轴 q̂_t · 纵轴 v̂_t · 红点 t=2.0s', x2 + 4, top + ph + 15);
+
+  statsEl.innerHTML =
+    `<span>与标准模板符号对齐误差: <b>${maxDiff.toExponential(2)}</b></span>` +
+    `<span>最大 Teager 峰值: <b>${maxTk.toFixed(3)}</b></span>` +
+    `<span>最大相轨迹半径 r_max: <b>${maxR.toFixed(2)}</b></span>` +
+    `<span>最大 |辛面积旋度|: <b>${maxCurl.toFixed(2)}</b></span>`;
+}
+
+selSample.onchange = draw;
+rngScale.oninput = draw;
+rngTau.oninput = draw;
+flipBtn.onclick = () => { flipped = !flipped; draw(); };
+noiseBtn.onclick = () => { noisy = !noisy; draw(); };
+window.onresize = draw;
+draw();
+</script>
+</html>
