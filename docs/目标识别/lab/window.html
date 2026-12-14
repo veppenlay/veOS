@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一个窗口如何填入一个输出格</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;color:#18234a;margin:0;background:#f5f7fc;border:1px solid #d5ddf0;border-radius:12px;padding:15px}
+header,main,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header,nav{flex-wrap:wrap}select,button{font:inherit;background:white;border:1px solid #9cafd5;color:#263e83;border-radius:6px;padding:6px;cursor:pointer}
+main{margin:18px auto;max-width:510px;text-align:center}
+.grid{display:grid;gap:2px;margin:6px 0}
+.cell{width:clamp(26px,8.2vw,50px);aspect-ratio:1;border:1px solid #cdd6eb;display:grid;place-items:center;border-radius:4px;font:600 clamp(13px,3.8vw,18px) monospace;background:white}
+.on{background:#deebff;color:#183c8e;border-color:#487be3}
+.active{background:#3448aa;color:white}
+#sum{font:600 clamp(14px,3.6vw,19px)/1.6 monospace;min-height:52px;text-align:center;overflow-wrap:anywhere}
+#where{font-size:14px}small{color:#475779}button:focus-visible,select:focus-visible{outline:3px solid #eb8900}
+@media(max-width:360px){body{padding:10px 6px;font-size:13px}main{gap:2px}#where{font-size:12px}}
+</style>
+<header><b>滑动同一个窗口</b><select aria-label="计算规则" id="mode"><option>教材卷积核</option><option>左右差分</option><option>最大汇聚</option></select></header>
+<main><div>输入<div class="grid" id="image"></div></div><div id="op">×</div><div><span id="type">核</span><div class="grid" id="kernel"></div></div><div>→</div><div>输出<div class="grid" id="out"></div></div></main>
+<div aria-live="polite" id="sum"></div>
+<nav><button id="prev">← 上一个</button><span id="where"></span><button id="next">下一个 →</button></nav>
+<small>点输出格也能反查输入。行、列从 0 开始。</small>
+<script>
+const el=id=>document.getElementById(id)
+let pos=0
+function grid(id,n,values,shade){
+ const g=el(id)
+ g.style.gridTemplateColumns='repeat('+n+',1fr)'
+ g.replaceChildren()
+ values.forEach((x,i)=>{
+   const t=document.createElement(id==='out'?'button':'span')
+   t.className='cell '+shade(i); t.textContent=x
+   if(id==='out'){
+     t.setAttribute('aria-label','第'+Math.floor(i/2)+'行第'+i%2+'列，结果'+x)
+     t.setAttribute('aria-pressed',pos===i)
+     t.onclick=()=>{pos=i;draw();g.children[i].focus()}
+   }
+   g.append(t)
+ })
+}
+function draw(){
+ const mode=el('mode').selectedIndex, pool=mode===2
+ const w=mode===1?[-1,1,-1,1]:[0,1,2,3]
+ const windows=[0,1,3,4].map(n=>[n,n+1,n+3,n+4]), a=windows[pos]
+ const vals=windows.map(r=>pool?Math.max(...r):r.reduce((v,x,i)=>v+x*w[i],0))
+ grid('image',3,Array.from({length:9},(_,i)=>i),i=>a.includes(i)?'on':'')
+ el('type').textContent=pool?'取最大':'核';el('op').textContent=pool?'→':'×'
+ grid('kernel',2,pool?a:w,i=>pool&&a[i]===vals[pos]?'active':'on')
+ grid('out',2,vals,i=>i===pos?'active':'')
+ el('sum').textContent=(pool?'max('+a.join(', ')+')':a.map((x,i)=>x+'×'+(w[i]<0?'(−1)':w[i])).join(' + '))+' = '+vals[pos]
+ el('where').textContent='第 '+Math.floor(pos/2)+' 行 · 第 '+pos%2+' 列'
+}
+el('mode').onchange=draw
+el('next').onclick=()=>{pos=(pos+1)%4;draw()}
+el('prev').onclick=()=>{pos=(pos+3)%4;draw()}
+draw()
+</script></html>

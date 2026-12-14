@@ -1,15 +1,16 @@
 ---
 comment_id: 目标识别/04_CHAL论文精读与前置知识自学讲义.md
+previous_numbers: ["12"]
 ---
 
-# 12 · CHAL 论文精读与前置知识自学讲义
+# 19 · CHAL 论文精读与前置知识自学讲义
 
 !!! abstract "本课目标"
     能沿 CHAL 架构图追踪多帧输入、背景估计和检测输出，再用训练信号与消融结果判断论文的结论能支持到哪一步。
 
 假设一篇论文把中间特征命名为“正常背景”，换掉一个模块后指标下降。你可以据此断言，模型已经学会了真实的背景，甚至识别出了异常发生的原因吗？
 
-用 [Duan 等人的 CHAL 原文，CVPR 2026，21357–21366 页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf) 练习判断这件事。你可以先读 [特征门控与注意力](10_特征增强与注意力机制进阶.md) 和 [视频的时间轴](11_视频理解与时空特征建模.md)。概率与因果推断的基础在用到时展开。
+用 [Duan 等人的 CHAL 原文，CVPR 2026，21357–21366 页](https://openaccess.thecvf.com/content/CVPR2026/papers/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.pdf) 练习判断这件事。你可以先读 [特征门控与注意力](16_特征增强与注意力机制进阶.md) 和 [视频的时间轴](18_视频理解与时空特征建模.md)。概率与因果推断的基础在用到时展开。
 
 !!! note "本讲的证据范围"
     公式编号、图表与页码对应 CVF 公开的十页正文和参考文献。未编号推导和教学算例用于解释概念。下文没有对作者的代码、补充材料或实验结果做复现验证。
@@ -360,20 +361,20 @@ $$
 
 当 $u=0.25$ 时，对应向量为 $[1,0,0,-1]$（忽略浮点数舍入）。原本一个标量坐标，现在成为四维特征向量。
 
-<figure id="pic-12-1" class="lesson-figure" markdown="1">
+<figure id="pic-19-1" class="lesson-figure" markdown="1">
 
 [![位置编码第 6 到 9 维随位置变化的四条正弦及余弦曲线](images/04-wave.svg)](images/04-wave.svg)
 
-<figcaption markdown="1">[图 12-1](#figures) · 固定编码维度，横向读取一个分量怎样随位置变化。</figcaption>
+<figcaption markdown="1">[图 19-1](#figures) · 固定编码维度，横向读取一个分量怎样随位置变化。</figcaption>
 </figure>
 
 看横轴的 0 和 20 附近。蓝线和紫线是一对，它们变化得比绿线和红线更快。在某个位置画一条竖线，与四条曲线的交点就给出了这个位置的四个分量。这里借用一维位置编码说明读法，CHAL 的查询还涉及空间和时间。
 
-<figure id="pic-12-2" class="lesson-figure compact" markdown="1">
+<figure id="pic-19-2" class="lesson-figure compact" markdown="1">
 
 [![位置编码矩阵，纵轴为位置，横轴为编码维度，颜色对应分量数值](images/04-code.svg)](images/04-code.svg)
 
-<figcaption markdown="1">[图 12-2](#figures) · 把上面的曲线按列放回矩阵，一个位置对应一整行。</figcaption>
+<figcaption markdown="1">[图 19-2](#figures) · 把上面的曲线按列放回矩阵，一个位置对应一整行。</figcaption>
 </figure>
 
 从矩阵左边选一列向下读，颜色交替明显。换到右边，颜色在这段位置范围内变化很慢。两张图的横轴含义已经交换。这里的色深记录编码分量，不能按注意力大小来读。
@@ -970,11 +971,11 @@ Figure 7 展示外观异常、时序处理后表示以及最终异常表征的�
 
 这属于表征可视化证据。低维投影中的分离程度可能受降维方式、采样和展示方式影响，不能直接替代分类性能、置信度校准或因果识别分析。
 
-<figure id="pic-12-3" class="lesson-figure" markdown="1">
+<figure id="pic-19-3" class="lesson-figure" markdown="1">
 
 [![同心圆、S 形曲面和方格经过四种不同困惑度的 t-SNE 降维结果](images/04-tsne.png)](images/04-tsne.png)
 
-<figcaption markdown="1">[图 12-3](#figures) · 固定输入，只改变可视化参数，点云的形状也会改变。</figcaption>
+<figcaption markdown="1">[图 19-3](#figures) · 固定输入，只改变可视化参数，点云的形状也会改变。</figcaption>
 </figure>
 
 只看第一行。最左边是同心圆，后四幅是同一组点在不同困惑度下的投影。某一列里红点断成几段，不等于数据突然增加了几个类别。回看论文的表征图，先问各组有没有用相同样本、相同的降维与展示条件，再把观察与消融表相互核对。这组对照来自独立教学实验，不代表 CHAL 使用了相同的降维配置。
@@ -1239,9 +1240,9 @@ CHAL 的研究逻辑是从背景正常性出发，将研究问题表述为异常
 
 ## 插图来源与许可 { #figures }
 
-- [图 12-1](#pic-12-1)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，正弦编码曲线](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 12-2](#pic-12-2)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，位置编码矩阵](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- [图 12-3](#pic-12-3)　The scikit-learn developers，[t-SNE 与困惑度的对照实验](https://scikit-learn.org/stable/auto_examples/manifold/plot_t_sne_perplexity.html) · [BSD 3-Clause](images/scikit-learn-BSD-3-Clause.txt)
+- [图 19-1](#pic-19-1)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，正弦编码曲线](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 19-2](#pic-19-2)　Alexander J. Smola，[《动手学深度学习》10.4.2.2，位置编码矩阵](https://zh.d2l.ai/chapter_attention/positional-information.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [图 19-3](#pic-19-3)　The scikit-learn developers，[t-SNE 与困惑度的对照实验](https://scikit-learn.org/stable/auto_examples/manifold/plot_t_sne_perplexity.html) · [BSD 3-Clause](images/scikit-learn-BSD-3-Clause.txt)
 - CHAL 架构图　Duan 等，[作者仓库图示](https://github.com/UESTC-nnLab/CHAL/blob/main/readme/CHAL.png) · [CVF 论文页](https://openaccess.thecvf.com/content/CVPR2026/html/Duan_CHAL_Causal-guided_Hierarchical_Anomaly-aware_Learning_for_Moving_Infrared_Small_Target_CVPR_2026_paper.html)。文中直接链接原作。
 
 《动手学深度学习》的插图沿用教材原图。[中文版第二版许可](https://github.com/smolix/d2l-neu/blob/main/LICENSE)。
