@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八个点的傅里叶实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7ff;padding:12px;color:#132a54;font:14px/1.6 system-ui}canvas{width:100%;height:290px;display:block}
+label{display:flex;gap:8px;align-items:center}input{width:40%;flex:1;accent-color:#2748bd}button,select{background:white;border:1px solid #bfcce1;padding:5px;color:#213d80;border-radius:6px;font:inherit}
+header{display:flex;align-items:center;justify-content:space-between;gap:4px}output{display:block;font-variant-numeric:tabular-nums}b{color:#1447a5}
+</style>
+<header><strong>8 Hz 采样 · 一秒</strong><button id="reset">恢复原例</button></header>
+<label>输入频率<select id="freq"><option>2</option><option>2.5</option><option>6</option></select> Hz <span>相位平移</span><select id="delay"><option>0</option><option>1</option><option>2</option></select> 点</label>
+<canvas aria-label="原信号与采样点、正余弦参考波、单边幅值谱"></canvas>
+<label>观察频格 <input type="range" min="0" max="4" step="1" value="2" id="bin"><b id="label"></b></label>
+<output aria-live="polite"></output>
+<script>
+const el=s=>document.querySelector(s), c=el('canvas'),p=c.getContext('2d'),tau=2*Math.PI
+function fmt(v){return Number(v.toFixed(3))}
+function draw(){
+ const W=c.clientWidth,L=22,R=W-12,dx=(R-L)/8,k=+el('#bin').value,f=+el('#freq').value,d=+el('#delay').value
+ c.width=2*W;c.height=580;p.scale(2,2);p.font='12px system-ui'
+ const x=n=>3+2*Math.cos(tau*f*(n-d)/8)+Math.sin(tau*f*(n-d)/8)
+ const seq=Array.from({length:8},(_,n)=>x(n))
+ function text(s,u,v,col='#193764'){p.fillStyle=col;p.fillText(s,u,v)}
+ function line(fn,y,m,col,step){p.strokeStyle=col;p.lineWidth=1.6;p.beginPath()
+ for(let n=0;n<=8;n+=step)p.lineTo(L+n*dx,y-m*fn(n));p.stroke()}
+ function dots(fn,y,m,col){for(let n=0;n<8;n++){p.fillStyle=col;p.beginPath();p.arc(L+n*dx,y-m*fn(n),3,0,tau);p.fill()}}
+ text('原信号与采样值（V）',0,14);line(()=>0,57,1,'#cad7e9',1);line(n=>x(n)-3,57,13,'#8398c5',1/64);dots(n=>x(n)-3,57,13,'#2645c1')
+ seq.forEach((v,i)=>text(Number(v.toFixed(1)),L+dx*i-6,102))
+ text('参考波 · 余弦',0,123,'#126b67');text('正弦',104,123,'#b84b19')
+ line(()=>0,153,1,'#cad7e9',1)
+ for(const [fn,col] of [[Math.cos,'#126b67'],[Math.sin,'#b84b19']]){
+ let g=n=>fn(tau*k*n/8);line(g,153,21,col,1/64);dots(g,153,21,col)}
+ text('单边幅值（V）· 横轴为 Hz',0,198)
+ for(let j=0;j<=4;j++){
+ let dot=fn=>seq.reduce((a,v,n)=>a+v*fn(tau*j*n/8),0)
+ let C=dot(Math.cos),S=dot(Math.sin),A=Math.hypot(C,S)/(j===0||j===4?8:4),u=L+(R-L)*(j+.5)/5
+ p.fillStyle=j===k?'#2541be':'#adbeda';p.fillRect(u-10,268-17*A,20,17*A)
+ text(fmt(A),u-11,263-17*A);text(j,u-4,284)
+ if(j===k){el('#label').textContent=k+' Hz';el('output').textContent='余弦点积 C = '+fmt(C)+'，正弦点积 S = '+fmt(S)+'。该格单边幅值为 '+fmt(A)+' V。'}
+ }}
+document.querySelectorAll('select,input').forEach(e=>e.oninput=draw)
+el('#reset').onclick=()=>{el('#freq').value='2';el('#delay').value='0';el('#bin').value='2';draw()}
+window.onresize=draw;draw()
+</script></html>

@@ -9,7 +9,7 @@ def on_post_page(output, *, page, config):
     # The original article path is also the stable key for its Giscus thread.
     original = PurePosixPath(page.meta.get("comment_id") or "")
     current = PurePosixPath(page.file.src_uri)
-    if original.parent != PurePosixPath("目标识别") or original.parent != current.parent:
+    if original.parent not in (PurePosixPath("目标识别"), PurePosixPath("分类任务与模型选型")) or original.parent != current.parent:
         return
     if not (re.fullmatch(r"[0-9]{2}_.+\.md", original.name)
             and original.name[2:] == current.name[2:]
