@@ -386,7 +386,7 @@ def run_all_verifications():
     xt4 = xc4 / rms4
     print(f"  4点去均值 xc={xc4}, rms={rms4:.4f}, x_tilde={np.round(xt4, 4)}")
 
-    # 4000 点严格 Z2 与 R+ 验证 + 补零 400 点边界一致
+    # 4000 点严格 Z2 与近似 R+ 验证（式 8）+ 补零 400 点边界一致
     gf = bandlimited_rms_gauge(wave_f)
     gf_flip = bandlimited_rms_gauge(-wave_f)
     gf_scale = bandlimited_rms_gauge(0.4 * wave_f)
@@ -398,14 +398,26 @@ def run_all_verifications():
     ripple_err = float(np.sqrt(np.mean((gf + gf_noisy) ** 2)))
     assert flip_err < 1e-14 and scale_err < 1e-8 and pad_err < 1e-14
     print(
-        f"  4000点验证: Z2奇等变误差={flip_err:.2e}, R+尺度误差={scale_err:.2e}, "
+        f"  4000点验证: Z2奇等变误差={flip_err:.2e}, 近似R+尺度误差(c=0.4)={scale_err:.2e}, "
         f"补零边界误差={pad_err:.2e}, 100Hz纹波滤除后RMS残差={ripple_err:.4f}"
     )
 
-    print("\n=== [03] Teager-Kaiser 算子与三通道对数 STFT（Phys-Spec2D）===")
+    print("\n=== [03] Teager-Kaiser 算子（含简谐波解析式 9）与三通道对数 STFT ===")
     x5 = np.array([0.0, 1.0, 2.0, 1.0, 0.0])
     print(f"  5点手算 x={x5} -> dx={np.diff(x5, prepend=x5[0])}, TKEO={teager_kaiser(x5)}")
     print(f"  取反 -x={-x5} -> TKEO(-x)={teager_kaiser(-x5)} (严格相等)")
+    # 验证式 (9)：局部简谐波 A*cos(omega*n + phi) 的差分幅值与 TKEO
+    n_sin = np.arange(200, dtype=np.float64)
+    A_s, w_s, phi_s = 1.5, 0.25, 0.4
+    x_sin = A_s * np.cos(w_s * n_sin + phi_s)
+    dx_sin_amp = float(np.max(np.abs(np.diff(x_sin))))
+    tk_sin_mid = float(np.mean(teager_kaiser(x_sin)[2:-2]))
+    assert abs(dx_sin_amp - 2 * A_s * abs(math.sin(w_s / 2))) < 1e-3
+    assert abs(tk_sin_mid - (A_s ** 2) * (math.sin(w_s) ** 2)) < 1e-12
+    print(
+        f"  式(9)简谐波验证(A={A_s}, w={w_s}): A_Delta={2*A_s*abs(math.sin(w_s/2)):.4f}, "
+        f"Psi={tk_sin_mid:.6f} (理论={(A_s**2)*(math.sin(w_s)**2):.6f})"
+    )
     sp_f = spec2d_3ch_log_stft(wave_f)
     sp_ff = spec2d_3ch_log_stft(-wave_f)
     sp_err = float(np.max(np.abs(sp_f - sp_ff)))
@@ -428,6 +440,10 @@ def run_all_verifications():
     _, _, _, curl4n, pow4n, curv4n, rad4n = rc_symplectic_invariants(-v4, alpha=0.5, eps=0.0)
     assert np.allclose(curl4, curl4n) and np.allclose(pow4, pow4n)
     assert np.allclose(curv4, curv4n) and np.allclose(rad4, rad4n)
+    # 验证式 (14)：相邻状态互换时有向面积严格反号 A_t^swap = -A_t
+    a_swap = qh4[2] * vh4[1] - vh4[2] * qh4[1]
+    assert abs(a_swap + curl4[2]) < 1e-12
+    print(f"  式(14)相邻顺序互换验证(t=2): A_2={curl4[2]:.3f}, A_2^swap={a_swap:.3f} (严格反号)")
     for idx in range(4):
         print(
             f"  t={idx}: v={v4[idx]:5.2f}, q={q4[idx]:6.3f}, "
@@ -461,25 +477,30 @@ def run_all_verifications():
     for i in range(3):
         print(f"  查询词元 {i}: B_phys={np.round(b_phys3[i], 3)} -> Attn={np.round(w3[i], 3)}")
 
-    print("\n=== [06] LCB 共识池化、多尺度模板检索与双门槛软门控 ===")
+    print("\n=== [06] LCB 共识池化（含式 19 边界验证）、多尺度模板检索与双因素软门控 g(x) ===")
     for desc, probs in [
         ("真跌倒高共识", [0.88, 0.91, 0.85]),
         ("坐蹲单专家误激", [0.82, 0.34, 0.37]),
         ("双专家支持跌倒", [0.65, 0.60, 0.40]),
     ]:
         mu, sig, p_lcb = lcb_pool(probs, 0.25)
-        print(f"  {desc:10s}: p={probs} -> mu={mu:.3f}, sigma={sig:.4f}, p_LCB={p_lcb:.3f}")
+        assert sig <= math.sqrt(2.0) * (mu - min(probs)) + 1e-12
+        assert min(probs) <= p_lcb <= mu <= max(probs)
+        print(
+            f"  {desc:10s}: p={probs} -> mu={mu:.3f}, sigma_p={sig:.4f}, "
+            f"p_LCB={p_lcb:.3f} in [{min(probs):.2f}, {max(probs):.2f}]"
+        )
 
     # 3 工作区手算表
     for desc, p_lcb, s0, s1 in [
-        ("工作区 I（归纳兜底）", 0.72, 0.64, 0.78),
-        ("工作区 II（模糊抑制）", 0.46, 0.92, 0.93),
-        ("工作区 III（高置信校准）", 0.46, 0.76, 0.95),
+        ("工作区 I（弱匹配兜底）", 0.72, 0.64, 0.78),
+        ("工作区 II（类别模糊抑制）", 0.46, 0.92, 0.93),
+        ("工作区 III（强匹配校准）", 0.46, 0.76, 0.95),
     ]:
-        smax, ds, ploc, alpha, pfin = dual_threshold_gate(p_lcb, s0, s1)
+        smax, ds, ploc, g_val, pfin = dual_threshold_gate(p_lcb, s0, s1)
         print(
             f"  {desc}: s0={s0:.2f}, s1={s1:.2f} -> s_max={smax:.2f}, Δs={ds:.2f}, "
-            f"p_loc={ploc:.3f}, alpha={alpha:.3f}, p_final={pfin:.3f}"
+            f"p_loc={ploc:.3f}, g(x)={g_val:.3f}, p_final={pfin:.3f}"
         )
 
     # 真实多尺度编码器核验：用 [wave_s, wave_f] 建 2 条单位尺度记忆库
@@ -498,7 +519,7 @@ def run_all_verifications():
     smax_q, ds_q, ploc_q, alpha_q, pfin_q = dual_threshold_gate(0.46, s0_q, s1_q)
     print(
         f"  多尺度查询(-F 拉伸1.25x): s0(坐下)={s0_q:.4f}, s1(跌倒)={s1_q:.4f}, "
-        f"最佳尺度 s={SCALES[best_scale_idx]:.4f}, alpha={alpha_q:.3f}, p_final={pfin_q:.3f}"
+        f"最佳尺度 r={SCALES[best_scale_idx]:.4f}, g(x)={alpha_q:.3f}, p_final={pfin_q:.3f}"
     )
 
     # 核验极性反转绝对一致性
@@ -525,6 +546,10 @@ def run_all_verifications():
     aux_probs /= aux_probs.sum()
     p_aux_fall = float(aux_probs[:4].sum())
     print(f"  9类辅助头前4类跌倒概率和 p_aux_fall = {p_aux_fall:.4f}")
+    # 含两个 9 类辅助头总参数量核验
+    backbone_params = 154490 + 74909 + 92419
+    aux_head_params = 2 * (32 * 9 + 9)
+    print(f"  三路主干={backbone_params:,} + 两路9类辅助头={aux_head_params} -> 合计={backbone_params + aux_head_params:,}")
 
     # 存储精确换算
     n_tr = 1512
