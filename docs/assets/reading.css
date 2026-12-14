@@ -82,3 +82,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Move only the course list across the centered grid's left gutter. */
+@media screen and (min-width: 76.25em) {
+  .md-main {
+    container-type: inline-size;
+  }
+
+  .md-main__inner > .md-sidebar--primary {
+    margin-inline-start: min(0px, 50% - 50cqw);
+    margin-inline-end: max(0px, 50cqw - 50%);
+  }
+}
