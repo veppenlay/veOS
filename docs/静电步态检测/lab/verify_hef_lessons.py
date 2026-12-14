@@ -21,6 +21,33 @@ LENGTH = 4000
 
 
 # =============================================================================
+# 0. 第 00 课：倾斜鞋底空隙电容解析式与人体并联/串联电位对照
+# =============================================================================
+EPS0 = 8.8541878128e-12
+
+
+def plantar_capacitance_models(h: float, theta_deg: float, a: float = 0.30, b: float = 0.08):
+    """返回平行板 C0、论文 2 式(19)两端均值版、论文 1.0 式(5)宽边精确积分版（单位：F）。"""
+    th = math.radians(theta_deg)
+    H = h + a * math.sin(th)
+    c0 = EPS0 * a * b * math.cos(th) / (h + 0.5 * a * math.sin(th))
+
+    ratio = a * math.sin(th) / h + 1.0
+    c_main = (EPS0 * b / th) * math.log(ratio)
+    c_len = (EPS0 * b / math.pi) * (math.log((math.pi / th) * math.log(ratio) + 1.0) + 1.0)
+    c_wid_avg = 0.5 * (EPS0 * a / math.pi) * (
+        (math.log(b * math.pi / h + 1.0) + 1.0) + (math.log(b * math.pi / H + 1.0) + 1.0)
+    )
+    pb = math.pi * b
+    c_wid_int = (EPS0 / math.pi) * (
+        (1.0 / math.sin(th))
+        * (H * math.log(pb / H + 1.0) - h * math.log(pb / h + 1.0) + pb * math.log((H + pb) / (h + pb)))
+        + a
+    )
+    return c0, c_main + c_len + c_wid_avg, c_main + c_len + c_wid_int
+
+
+# =============================================================================
 # 1. 贯穿全课的合成静电波形（纯教学合成数据，不含任何真实受试者记录）
 # =============================================================================
 def make_synthetic_waves(fs: int = FS, length: int = LENGTH):
@@ -294,9 +321,27 @@ def label_smoothed_ce(logits: np.ndarray, target: int, eps: float = 0.05) -> flo
 
 
 def run_all_verifications():
+    print("=== [00] 足底边缘效应电容（平行板 vs 两端均值 vs 宽边积分）与并联/串联电位对照 ===")
+    for h_cm, th in [(0.5, 5), (1.0, 15), (1.0, 30), (5.0, 30), (10.0, 45)]:
+        c0, c_avg, c_int = [v * 1e12 for v in plantar_capacitance_models(h_cm / 100.0, th)]
+        print(
+            f"  h={h_cm:4.1f}cm, th={th:2d}deg: C0={c0:5.2f}pF | "
+            f"两端均值={c_avg:5.2f}pF | 宽边积分={c_int:5.2f}pF | 差={c_int-c_avg:+.2f}pF"
+        )
+    c_base, c_s2, q_b = 100e-12, 50e-12, 100e-9
+    c_std = c_base + c_s2
+    for h_cm in [0.1, 1.0, 5.0, 15.0, 25.0]:
+        _, cx, _ = plantar_capacitance_models(h_cm / 100.0, 20.0)
+        c_par = c_base + (c_s2 * cx) / (c_s2 + cx)
+        c_ser = (c_std * cx) / (c_std + cx)
+        print(
+            f"  h={h_cm:4.1f}cm: Cx={cx*1e12:5.2f}pF | 并联 CB={c_par*1e12:6.2f}pF -> UB={q_b/c_par:6.1f}V | "
+            f"串联 CB={c_ser*1e12:5.2f}pF -> UB={q_b/c_ser:7.1f}V"
+        )
+
     t, wave_f, wave_s, wave_f_noisy = make_synthetic_waves()
 
-    print("=== [01] 频带能量分布（合成跌倒 F vs 快速坐下 S vs 含 100Hz 纹波 F-）===")
+    print("\n=== [01] 频带能量分布（合成跌倒 F vs 快速坐下 S vs 含 100Hz 纹波 F-）===")
     freqs = rfftfreq(LENGTH, d=1.0 / FS)
     for name, w in [("跌倒 F", wave_f), ("坐下 S", wave_s), ("反转带噪 F-", wave_f_noisy)]:
         p = np.abs(rfft(w)) ** 2
