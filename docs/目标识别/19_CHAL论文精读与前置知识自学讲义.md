@@ -492,7 +492,7 @@ $$
 
 ### 5.3 前置知识：从 Self-Attention 到 Swin Transformer
 
-回顾已学习过的标准自注意力。假设有 $N$ 个 Token，每个 Token 有相应的 Query、Key、Value：
+回顾已学习过的标准自注意力（self-attention）。假设有 $N$ 个 Token，每个 Token 有相应的 Query、Key、Value：
 
 $$
 Q=XW_Q,\quad K=XW_K,\quad V=XW_V
