@@ -30,7 +30,7 @@
 
   function initProgress() {
     const tocList = document.querySelector(
-      ".md-sidebar--secondary .md-nav--secondary > .md-nav__list"
+      '.md-sidebar--secondary ul.md-nav__list[data-md-component="toc"]'
     );
     if (!tocList) return;
 
@@ -54,6 +54,8 @@
     }
 
     topItems.forEach((item) => {
+      if (item.querySelector(":scope > .veos-toc-row")) return;
+
       const link = Array.from(item.children).find(
         (el) => el.tagName === "A" && el.classList.contains("md-nav__link")
       );
@@ -68,9 +70,6 @@
       } catch {
         // Keep raw anchor id.
       }
-
-      const oldRow = item.querySelector(":scope > .veos-toc-row");
-      if (oldRow) return;
 
       const row = document.createElement("div");
       row.className = "veos-toc-row";
@@ -103,9 +102,16 @@
     });
   }
 
-  if (typeof document$ !== "undefined" && document$.subscribe) {
-    document$.subscribe(initProgress);
+  function boot() {
+    initProgress();
+    if (typeof document$ !== "undefined" && document$.subscribe) {
+      document$.subscribe(initProgress);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    document.addEventListener("DOMContentLoaded", initProgress);
+    boot();
   }
 })();

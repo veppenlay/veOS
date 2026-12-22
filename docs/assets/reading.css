@@ -108,10 +108,15 @@
 }
 
 .veos-toc-check {
+  display: inline-block !important;
+  position: static !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  appearance: auto;
   flex: 0 0 auto;
-  width: .85em;
-  height: .85em;
-  margin-top: .78em;
+  width: 14px;
+  height: 14px;
+  margin: .68em 0 0 0;
   accent-color: var(--md-accent-fg-color);
   cursor: pointer;
 }
