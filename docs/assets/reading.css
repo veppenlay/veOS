@@ -94,3 +94,29 @@
     margin-inline-end: max(0px, 50cqw - 50%);
   }
 }
+
+/* Independent section-level study checkboxes in the right-side TOC only. */
+.veos-toc-row {
+  display: flex;
+  align-items: flex-start;
+  gap: .38rem;
+}
+
+.veos-toc-row > .md-nav__link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.veos-toc-check {
+  flex: 0 0 auto;
+  width: .85em;
+  height: .85em;
+  margin-top: .78em;
+  accent-color: var(--md-accent-fg-color);
+  cursor: pointer;
+}
+
+.veos-toc-row > a.md-nav__link.veos-toc-done {
+  opacity: .68;
+  text-decoration: line-through;
+}
